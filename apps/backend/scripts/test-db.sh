@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds a throwaway test database from every migration, with stand-ins for
-# the parts Supabase provides (auth schema and the API roles).
+# the parts Supabase provides (auth schema and the API roles). Like newer
+# Supabase projects, it opens no table to the API roles by itself.
 # Usage: TEST_DB_ADMIN_URL=postgresql://postgres@localhost:5432/postgres scripts/test-db.sh cloudios_test
 set -euo pipefail
 name="${1:-cloudios_test}"
@@ -18,8 +19,6 @@ do $$ declare r text; begin
 end $$;
 alter role service_role bypassrls;
 grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 create schema auth;
 grant usage on schema auth to anon, authenticated, service_role;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text);

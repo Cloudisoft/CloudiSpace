@@ -42,6 +42,7 @@ Not included: payroll does not calculate taxes, and marking it as paid sends no 
 
 ## Log
 
+- **Table access**: migration 84. Newer Supabase projects do not open tables to signed-in users by themselves; 64 older tables relied on it. Tests now use the stricter defaults.
 - **CRM selling tools**: migrations 82 and 83. Found and fixed: a lead that an employee added belonged to nobody.
 - **Dialer** imported; India routed through Plivo, other countries through Vapi.
 - **Business core, HR, finance, Cloudi**: schema, API and real-database tests.
