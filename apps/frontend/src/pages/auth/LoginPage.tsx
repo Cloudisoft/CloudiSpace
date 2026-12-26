@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { forgetFirstPage } from '../../components/BackButton';
 import { AuthLayout } from '../../components/AuthLayout';
 import { Alert, Button, Input, Label } from '../../components/ui';
 import { useAuth } from '../../hooks/useAuth';
@@ -20,6 +21,7 @@ export function LoginPage(): JSX.Element {
   // typing, so signing in lands on a dashboard that's ready to draw.
   useEffect(() => {
     preloadAllPages();
+    forgetFirstPage();
   }, []);
 
   async function handleSubmit(e: FormEvent) {

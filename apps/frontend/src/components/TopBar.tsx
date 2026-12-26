@@ -6,6 +6,7 @@ import type { AttentionItem, SearchHit } from '@cloudios/shared';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../lib/apiClient';
 import { dateTime, day, words } from '../lib/format';
+import { BackButton } from './BackButton';
 import { CloudiPanel } from '../pages/cloudi/CloudiChat';
 
 const KIND: Record<AttentionItem['kind'], string> = {
@@ -42,6 +43,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }): JSX.Element {
       className="relative z-20 flex h-14 flex-shrink-0 items-center gap-2 border-b border-white/10 bg-navy-900 px-4 text-white sm:gap-3 sm:px-8"
     >
       <button type="button" aria-label="Open menu" className="rounded p-2 text-ink-300 hover:bg-white/10 lg:hidden" onClick={onMenu}><Menu className="h-5 w-5" /></button>
+      <BackButton />
       <div className="relative min-w-0 max-w-md flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
         <input
