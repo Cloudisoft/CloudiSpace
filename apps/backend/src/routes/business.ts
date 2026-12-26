@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { DOCUMENT_KINDS, type AttentionItem, type EmployeeDocument, type SearchHit } from '@cloudios/shared';
 import { authenticate, requireAnyPermission, requirePermission } from '../middleware/auth.js';
-import { NotFoundError, ValidationError } from '../lib/errors.js';
+import { ForbiddenError, NotFoundError, ValidationError } from '../lib/errors.js';
 import { normalizePhoneNumber } from '../lib/phone.js';
 import { idOf, resource, searchTerm } from '../lib/resource.js';
 import { ok } from '../lib/response.js';
@@ -141,13 +141,20 @@ export async function businessRoutes(app: FastifyInstance): Promise<void> {
 
   // --- CRM ------------------------------------------------------------------
   resource(app, '/clients', {
-    table: 'clients', order: { column: 'name', ascending: true }, view: [...CRM, 'finance.view', 'projects.view_all'],
+    table: 'clients', select: '*, may_edit:may_edit_client', order: { column: 'name', ascending: true }, view: [...CRM, 'finance.view', 'projects.view_all'],
     filters: ['status', 'owner_id'], search: ['name', 'contact_name'],
     create: { schema: schemas.client.create, permissions: ['crm.create'] },
     update: { schema: schemas.client.update, permissions: ['crm.edit'] },
   });
+  // Who was given access to a client. People see their own entries.
+  resource(app, '/client-access', {
+    table: 'client_access', select: '*, clients(name)', order: { column: 'created_at', ascending: true }, view: [], filters: ['client_id', 'user_id'],
+    create: { schema: schemas.clientAccess.create, permissions: ['crm.share'] },
+    update: { schema: schemas.clientAccess.update, permissions: ['crm.share'] },
+    remove: { permissions: ['crm.share'] },
+  });
   resource(app, '/crm-leads', {
-    table: 'crm_leads', order: { column: 'last_activity_at' }, view: CRM,
+    table: 'crm_leads', select: '*, may_edit:may_edit_lead', order: { column: 'last_activity_at' }, view: CRM,
     filters: ['stage', 'owner_id', 'source', 'client_id'], search: ['title', 'contact_name', 'company', 'phone'],
     create: { schema: schemas.lead.create, permissions: ['crm.create'] },
     update: { schema: schemas.lead.update, permissions: ['crm.edit'] },
@@ -159,10 +166,11 @@ export async function businessRoutes(app: FastifyInstance): Promise<void> {
   });
   /** Makes the lead callable: finds or adds its contact in the AI dialer. */
   app.post('/crm-leads/:id/dialer-contact', { preHandler: [requirePermission('calls.manage'), requirePermission('leads.create')] }, async (req) => {
-    const lead = await rows<{ id: string; contact_name: string; email: string | null; phone: string | null } | null>(
-      userDb(req).from('crm_leads').select('id, contact_name, email, phone').eq('id', idOf(req)).maybeSingle(),
+    const lead = await rows<{ id: string; contact_name: string; email: string | null; phone: string | null; may_edit: boolean } | null>(
+      userDb(req).from('crm_leads').select('id, contact_name, email, phone, may_edit:may_edit_lead').eq('id', idOf(req)).maybeSingle(),
     );
     if (!lead) throw new NotFoundError();
+    if (!lead.may_edit) throw new ForbiddenError('You can only view this lead.');
     if (!lead.phone) throw new ValidationError('This lead has no phone number.');
     if (!lead.phone.trim().startsWith('+')) throw new ValidationError('Add the country code to the phone number first, for example +91 or +1.');
     const phone = normalizePhoneNumber(lead.phone);
@@ -193,7 +201,7 @@ export async function businessRoutes(app: FastifyInstance): Promise<void> {
 
   // --- Projects and tasks ---------------------------------------------------
   resource(app, '/projects', {
-    table: 'projects', order: { column: 'created_at' }, view: PROJECTS, filters: ['stage', 'client_id', 'manager_id', 'crm_lead_id'], search: ['name'],
+    table: 'projects', select: '*, may_edit:may_edit_project, may_add_tasks', order: { column: 'created_at' }, view: PROJECTS, filters: ['stage', 'client_id', 'manager_id', 'crm_lead_id'], search: ['name'],
     create: { schema: schemas.project.create, permissions: ['projects.manage'] },
     update: { schema: schemas.project.update, permissions: ['projects.manage'] },
   });
@@ -203,7 +211,7 @@ export async function businessRoutes(app: FastifyInstance): Promise<void> {
     remove: { permissions: ['projects.manage'] },
   });
   resource(app, '/tasks', {
-    table: 'tasks', order: { column: 'due_on', ascending: true }, view: TASKS,
+    table: 'tasks', select: '*, may_edit:may_edit_task, may_comment', order: { column: 'due_on', ascending: true }, view: TASKS,
     filters: ['status', 'assignee_id', 'project_id', 'priority', 'parent_id'], search: ['title'],
     create: { schema: schemas.task.create, permissions: ['tasks.create'] },
     update: { schema: schemas.task.update, permissions: TASKS },
@@ -220,15 +228,17 @@ export async function businessRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // --- Finance --------------------------------------------------------------
+  // Whoever has full access to a client sees its invoices and payments; the
+  // database leaves out all others.
   const finance = { view: ['finance.view'], manage: ['finance.manage'] };
   resource(app, '/invoices', {
-    table: 'invoices', select: '*, payments(kind, amount)', order: { column: 'created_at' }, view: finance.view,
+    table: 'invoices', select: '*, payments(kind, amount)', order: { column: 'created_at' }, view: [...finance.view, ...CRM],
     filters: ['status', 'client_id', 'project_id', 'crm_lead_id'], search: ['number'],
     create: { schema: schemas.invoice.create, permissions: finance.manage },
     update: { schema: schemas.invoice.update, permissions: finance.manage },
   });
   resource(app, '/payments', {
-    table: 'payments', order: { column: 'received_on' }, view: finance.view, filters: ['invoice_id'],
+    table: 'payments', order: { column: 'received_on' }, view: [...finance.view, ...CRM], filters: ['invoice_id'],
     create: { schema: schemas.payment.create, permissions: finance.manage },
   });
   resource(app, '/expenses', {
@@ -298,16 +308,16 @@ export async function businessRoutes(app: FastifyInstance): Promise<void> {
       rows<{ id: string; name: string; stage: string }[]>(db.from('projects').select('id, name, stage').ilike('name', `%${term}%`).limit(5)),
       rows<{ id: string; title: string; status: string }[]>(db.from('tasks').select('id, title, status').ilike('title', `%${term}%`).limit(5)),
       rows<{ id: string; full_name: string; job_title: string }[]>(db.from('employees').select('id, full_name, job_title').ilike('full_name', `%${term}%`).limit(5)),
-      rows<{ id: string; number: string; status: string }[]>(db.from('invoices').select('id, number, status').ilike('number', `%${term}%`).limit(5)),
+      rows<{ id: string; number: string; status: string; client_id: string }[]>(db.from('invoices').select('id, number, status, client_id').ilike('number', `%${term}%`).limit(5)),
     ]);
     const words = (value: string) => value.replace(/_/g, ' ');
     const hits: SearchHit[] = [
       ...leads.map((r) => ({ kind: 'lead' as const, id: r.id, title: r.title, subtitle: r.contact_name, path: `/crm/${r.id}` })),
-      ...clients.map((r) => ({ kind: 'client' as const, id: r.id, title: r.name, subtitle: r.contact_name ?? '', path: `/clients?q=${encodeURIComponent(r.name)}` })),
+      ...clients.map((r) => ({ kind: 'client' as const, id: r.id, title: r.name, subtitle: r.contact_name ?? '', path: `/clients/${r.id}` })),
       ...projects.map((r) => ({ kind: 'project' as const, id: r.id, title: r.name, subtitle: words(r.stage), path: `/projects/${r.id}` })),
       ...tasks.map((r) => ({ kind: 'task' as const, id: r.id, title: r.title, subtitle: words(r.status), path: `/tasks?task=${r.id}` })),
       ...employees.map((r) => ({ kind: 'employee' as const, id: r.id, title: r.full_name, subtitle: r.job_title, path: `/people/${r.id}` })),
-      ...invoices.map((r) => ({ kind: 'invoice' as const, id: r.id, title: r.number, subtitle: words(r.status), path: '/finance' })),
+      ...invoices.map((r) => ({ kind: 'invoice' as const, id: r.id, title: r.number, subtitle: words(r.status), path: req.user!.permissions.includes('finance.view') ? '/finance' : `/clients/${r.client_id}` })),
     ];
     return ok(hits);
   });

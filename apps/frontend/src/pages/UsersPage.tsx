@@ -10,13 +10,18 @@ import {
   useUsersList,
 } from '../hooks/useUsers';
 import { Alert, Badge, Button, Card, Input, Label } from '../components/ui';
-import { ApiClientError } from '../lib/apiClient';
+import { ClientAccessList } from '../components/ClientAccess';
+import { Modal } from '../components/kit';
+import { ApiClientError, describeApiError } from '../lib/apiClient';
+import { ROLE_NOTES, roleName } from '../lib/format';
 
 export function UsersPage(): JSX.Element {
   const { hasPermission, me } = useAuth();
   const canManage = hasPermission('users.manage');
   const [page, setPage] = useState(1);
   const [showInvite, setShowInvite] = useState(false);
+  const [accessOf, setAccessOf] = useState<{ id: string; name: string; seesAll: boolean } | null>(null);
+  const canShare = hasPermission('crm.share');
 
   const usersQuery = useUsersList(page);
   const invitationsQuery = useInvitations();
@@ -45,7 +50,7 @@ export function UsersPage(): JSX.Element {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-ink-900">Users</h1>
-          <p className="mt-1 text-sm text-ink-500">Manage who has access to {me?.organization.name}.</p>
+          <p className="mt-1 text-sm text-ink-500">The role decides what someone can do in {me?.organization.name}.{canShare && ' Client access adds single clients on top.'}</p>
         </div>
         <Button onClick={() => setShowInvite(true)}>
           <Plus className="h-4 w-4" /> Invite user
@@ -69,7 +74,9 @@ export function UsersPage(): JSX.Element {
         </Card>
       )}
 
-      <Card className="mt-6 overflow-hidden !p-0">
+      {updateUser.error && <div className="mt-6" role="alert"><Alert>{describeApiError(updateUser.error)}</Alert></div>}
+
+      <Card className="mt-6 overflow-x-auto !p-0">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-ink-200 bg-ink-50 text-xs font-semibold uppercase tracking-wide text-ink-500">
             <tr>
@@ -101,6 +108,8 @@ export function UsersPage(): JSX.Element {
                 <td className="px-4 py-3 text-ink-600">{u.email}</td>
                 <td className="px-4 py-3">
                   <select
+                    aria-label={`Role of ${u.full_name || u.email}`}
+                    title={ROLE_NOTES[u.roles[0]?.name ?? '']}
                     className="rounded-md border border-ink-200 bg-white px-2 py-1 text-sm"
                     value={u.roles[0]?.id ?? ''}
                     disabled={u.id === me?.user.id}
@@ -110,7 +119,7 @@ export function UsersPage(): JSX.Element {
                   >
                     {roles.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.name.replace(/_/g, ' ')}
+                        {roleName(r.name)}
                       </option>
                     ))}
                   </select>
@@ -118,7 +127,12 @@ export function UsersPage(): JSX.Element {
                 <td className="px-4 py-3">
                   <Badge tone={u.status === 'active' ? 'success' : 'neutral'}>{u.status}</Badge>
                 </td>
-                <td className="px-4 py-3 text-right">
+                <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
+                  {canShare && u.id !== me?.user.id && (
+                    <Button variant="secondary" onClick={() => setAccessOf({
+                      id: u.id, name: u.full_name || u.email, seesAll: Boolean(roles.find((r) => r.id === u.roles[0]?.id)?.permissions.includes('crm.view_all')),
+                    })}>Client access</Button>
+                  )}
                   <Button
                     variant="secondary"
                     disabled={u.id === me?.user.id || updateUser.isPending}
@@ -137,6 +151,13 @@ export function UsersPage(): JSX.Element {
           </tbody>
         </table>
       </Card>
+
+      {accessOf && (
+        <Modal title={`Client access of ${accessOf.name}`} onClose={() => setAccessOf(null)}>
+          {accessOf.seesAll && <div className="mb-3"><Alert variant="info">This role already sees every client.</Alert></div>}
+          <ClientAccessList userId={accessOf.id} />
+        </Modal>
+      )}
 
       {pagination && pagination.total_pages > 1 && (
         <div className="mt-4 flex items-center justify-between text-sm text-ink-500">
@@ -170,7 +191,7 @@ function InviteUserForm({
 }): JSX.Element {
   const inviteUser = useInviteUser();
   const [email, setEmail] = useState('');
-  const [roleId, setRoleId] = useState(roles[0]?.id ?? '');
+  const [roleId, setRoleId] = useState(() => (roles.find((r) => r.name === 'AGENT') ?? roles[0])?.id ?? '');
   const [error, setError] = useState<string | null>(null);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
 
@@ -196,8 +217,7 @@ function InviteUserForm({
       {inviteUrl ? (
         <div className="mt-3 space-y-2">
           <Alert variant="success">
-            Invitation sent. In Phase 1, invite emails are logged by the backend rather than sent via
-            SMTP (that lands in a later phase) - here is the link directly:
+            Invitation created. CloudiSpace does not email it: copy this link and send it to them.
           </Alert>
           <div className="flex items-center gap-2">
             <Mail className="h-4 w-4 flex-shrink-0 text-ink-400" />
@@ -235,13 +255,14 @@ function InviteUserForm({
             >
               {roles.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name.replace(/_/g, ' ')}
+                  {roleName(r.name)}
                 </option>
               ))}
             </select>
           </div>
+          <p className="order-last w-full text-sm text-ink-500">{ROLE_NOTES[roles.find((r) => r.id === roleId)?.name ?? '']}</p>
           <Button type="submit" disabled={inviteUser.isPending}>
-            {inviteUser.isPending ? 'Sending...' : 'Send invite'}
+            {inviteUser.isPending ? 'Creating...' : 'Create invitation'}
           </Button>
         </form>
       )}
@@ -260,7 +281,7 @@ function PendingInvitationRow({
       <div>
         <p className="font-medium text-ink-800">{invitation.email}</p>
         <p className="text-xs text-ink-500">
-          {invitation.role_name?.replace(/_/g, ' ')} &middot; expires{' '}
+          {roleName(invitation.role_name ?? '')} &middot; expires{' '}
           {new Date(invitation.expires_at).toLocaleDateString()}
         </p>
       </div>

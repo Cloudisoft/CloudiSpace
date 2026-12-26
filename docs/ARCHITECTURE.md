@@ -23,12 +23,24 @@ Rights are `<module>.view` (own), `.view_team` (people they manage) and `.view_a
 
 | Role | Gets |
 | --- | --- |
-| Super Admin | Everything |
-| Admin | Everything except salaries and payroll |
+| Global admin (`SUPER_ADMIN`) | Everything |
+| Admin | Everything except salaries, payroll and giving access to single clients |
 | Manager | The work of their team. No salaries, finance or private documents. |
-| Agent (employee) | Own work, own HR record |
+| Employee (`AGENT`) | Own work, own HR record |
 
 Nobody can hand out a right they don't have; a database trigger enforces it.
+
+### Access to a single client
+
+On top of the role, the global admin can give one person access to one client (`client_access`, right `crm.share`):
+
+| Level | Opens |
+| --- | --- |
+| View | The client, its leads, projects and tasks |
+| Edit | Also changing them, as far as the role allows |
+| Full | Also the client's invoices and payments, read only |
+
+It ends the moment it is removed, and every change is in the audit log. The role still sets the limits: an employee with Edit can change the client, but not manage its projects.
 
 ## Rules kept in the database
 

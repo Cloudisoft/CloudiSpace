@@ -95,7 +95,8 @@ describe.skipIf(!E2E)('business modules on a real database', () => {
     expect(await ids(manager)).toContain(forAnna.id);
     expect(await ids(manager)).not.toContain(forBen.id);
     expect((await w.call(anna, 'POST', '/business/tasks', { title: 'T', assignee_id: ben.id })).status).toBe(422);
-    expect((await get(anna, '/invoices')).status).toBe(403);
+    expect((await get(owner, '/invoices')).data).not.toEqual([]);
+    expect((await get(anna, '/invoices')).data).toEqual([]);
     expect((await get(anna, `/metrics?from=${today}&to=${today}`)).data.finance).toBeNull();
     expect((await get(anna, '/employees')).data).toHaveLength(1);
     expect((await get(manager, '/employees')).data.map((e: { full_name: string }) => e.full_name).sort()).toEqual(['Anna', 'Manager']);

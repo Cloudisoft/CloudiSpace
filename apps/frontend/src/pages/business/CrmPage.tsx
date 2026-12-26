@@ -59,7 +59,6 @@ export function CrmPage(): JSX.Element {
   const { move, dialog, error } = useMoveLead();
   const stages = view === 'closed' ? LEAD_SIDE_STAGES : LEAD_STAGES;
   const leads = useBusiness<CrmLead[]>('/business/crm-leads', { q, owner_id: owner, stage: stages.join(','), page_size: 500 });
-  const canEdit = hasPermission('crm.edit');
   const add = hasPermission('crm.create') && <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> New lead</Button>;
 
   return (
@@ -86,7 +85,7 @@ export function CrmPage(): JSX.Element {
               return (
                 <section
                   key={stage} aria-label={words(stage)} className="flex w-64 flex-shrink-0 flex-col rounded-lg bg-ink-100 p-2"
-                  onDragOver={(e) => canEdit && e.preventDefault()}
+                  onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => { const lead = rows.find((l) => l.id === e.dataTransfer.getData('text/plain')); if (lead) void move(lead, stage); }}
                 >
                   <div className="flex items-baseline justify-between px-1 pb-2 pt-1">
@@ -95,12 +94,12 @@ export function CrmPage(): JSX.Element {
                   {Object.keys(total).length > 0 && <p className="px-1 pb-2 text-xs text-ink-500">{money(total)}</p>}
                   <ul className="min-h-16 space-y-2">
                     {cards.map((l) => (
-                      <li key={l.id} draggable={canEdit} onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)} className="rounded-md border border-ink-200 bg-white p-3 shadow-sm">
+                      <li key={l.id} draggable={l.may_edit} onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)} className="rounded-md border border-ink-200 bg-white p-3 shadow-sm">
                         <button type="button" className="block w-full text-left text-sm font-medium text-ink-900 hover:underline" onClick={() => navigate(`/crm/${l.id}`)}>{l.title}</button>
                         <p className="mt-0.5 truncate text-xs text-ink-500">{l.contact_name}{l.company && `, ${l.company}`}</p>
                         <div className="mt-2 flex justify-between gap-2 text-xs"><span className="font-medium text-ink-800">{l.value ? amount(l.value, l.currency) : ''}</span><span className="truncate text-ink-500">{nameOf(l.owner_id) ?? 'Not assigned'}</span></div>
                         {l.next_follow_up_at && <p className={`mt-1 text-xs ${isPast(l.next_follow_up_at) ? 'text-red-700' : 'text-ink-500'}`}>Follow up {day(l.next_follow_up_at)}</p>}
-                        {canEdit && (
+                        {l.may_edit && (
                           <select aria-label={`Stage of ${l.title}`} className="mt-2 w-full rounded border border-ink-200 bg-white px-1.5 py-1 text-xs text-ink-700" value={l.stage} onChange={(e) => void move(l, e.target.value as LeadStage)}>
                             {ALL_LEAD_STAGES.map((s) => <option key={s} value={s}>{words(s)}</option>)}
                           </select>

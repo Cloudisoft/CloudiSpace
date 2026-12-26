@@ -108,6 +108,20 @@ export interface Client extends Base {
   phone: string | null;
   owner_id: string | null;
   status: 'active' | 'inactive';
+  may_edit: boolean;
+}
+/** What someone was given for one client, on top of their role. */
+export const CLIENT_ACCESS_LEVELS = [
+  { level: 'view', label: 'View', description: 'See the client, its leads, projects and tasks' },
+  { level: 'edit', label: 'Edit', description: 'Also change them, as far as their role allows' },
+  { level: 'full', label: 'Full', description: 'Also see its invoices and payments' },
+] as const;
+export type ClientAccessLevel = (typeof CLIENT_ACCESS_LEVELS)[number]['level'];
+export interface ClientAccess extends Base {
+  client_id: string;
+  user_id: string;
+  level: ClientAccessLevel;
+  clients: { name: string };
 }
 export interface CrmLead extends Base {
   title: string;
@@ -129,6 +143,7 @@ export interface CrmLead extends Base {
   last_activity_at: string;
   won_at: string | null;
   notes: string | null;
+  may_edit: boolean;
 }
 export interface CrmActivity extends Base {
   lead_id: string;
@@ -145,6 +160,8 @@ export interface Project extends Base {
   stage: ProjectStage;
   starts_on: string | null;
   due_on: string | null;
+  may_edit: boolean;
+  may_add_tasks: boolean;
 }
 export interface Task extends Base {
   title: string;
@@ -162,6 +179,8 @@ export interface Task extends Base {
   checklist: { text: string; done: boolean }[];
   evidence: string | null;
   completed_at: string | null;
+  may_edit: boolean;
+  may_comment: boolean;
 }
 export interface TaskComment extends Base {
   task_id: string;

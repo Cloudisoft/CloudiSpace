@@ -23,6 +23,7 @@ const CrmPage = lazyPage(() => import('./pages/business/CrmPage'), (m) => m.CrmP
 const CrmLeadPage = lazyPage(() => import('./pages/business/CrmLeadPage'), (m) => m.CrmLeadPage);
 const ClientsPage = lazyPage(() => import('./pages/business/ClientsPage'), (m) => m.ClientsPage);
 const ProjectsPage = lazyPage(() => import('./pages/business/ProjectsPage'), (m) => m.ProjectsPage);
+const ClientPage = lazyPage(() => import('./pages/business/ClientsPage'), (m) => m.ClientPage);
 const ProjectPage = lazyPage(() => import('./pages/business/ProjectsPage'), (m) => m.ProjectPage);
 const TasksPage = lazyPage(() => import('./pages/business/TasksPage'), (m) => m.TasksPage);
 const FinancePage = lazyPage(() => import('./pages/business/FinancePage'), (m) => m.FinancePage);
@@ -85,6 +86,7 @@ export default function App(): JSX.Element {
             <Route path="/crm" element={<CrmPage />} />
             <Route path="/crm/:id" element={<CrmLeadPage />} />
             <Route path="/clients" element={<ClientsPage />} />
+            <Route path="/clients/:id" element={<ClientPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/:id" element={<ProjectPage />} />
             <Route path="/tasks" element={<TasksPage />} />

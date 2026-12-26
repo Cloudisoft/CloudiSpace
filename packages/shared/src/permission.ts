@@ -54,6 +54,7 @@ export const PERMISSIONS = [
   { key: 'crm.create', category: 'crm', description: 'Create leads' },
   { key: 'crm.edit', category: 'crm', description: 'Edit leads they can see' },
   { key: 'crm.assign', category: 'crm', description: 'Assign leads to people' },
+  { key: 'crm.share', category: 'crm', description: 'Give people access to single clients' },
   { key: 'crm.delete', category: 'crm', description: 'Delete leads' },
   { key: 'projects.view', category: 'projects', description: 'View projects they work on' },
   { key: 'projects.view_team', category: 'projects', description: 'View projects of people they manage' },

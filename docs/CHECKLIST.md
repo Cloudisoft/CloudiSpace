@@ -5,6 +5,7 @@
 ## Done and verified
 
 - [x] Sign-up, sign-in, invitations, roles; separation of organizations
+- [x] Access to single clients for managers and employees: view, edit or full
 - [x] Command center with filters by period, department, person, client and project
 - [x] CRM: board, list, timeline, follow-ups, assignment, lost reasons, won lead to client and project
 - [x] Projects with team; tasks with checklist, dependencies, review, hours, comments
@@ -38,4 +39,6 @@ Not included: payroll does not calculate taxes, and marking it as paid sends no 
 - **Dialer** imported; India routed through Plivo, other countries through Vapi.
 - **Business core, HR, finance, Cloudi**: schema, API and real-database tests.
 - **App**: all pages for the above; renamed to CloudiSpace, powered by Cloudisoft; new look.
+- **Client access**: levels per client and person. Seeing a record no longer allows adding notes, comments or tasks to it.
+- **Fixed**: two companies with the same name signing up at the same moment.
 - **Fixed**: the request limit counted per address, so people in one office could lock each other out. It now counts per person.

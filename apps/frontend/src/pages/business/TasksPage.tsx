@@ -31,7 +31,7 @@ export function TasksPage(): JSX.Element {
 }
 
 /** Used for all tasks and, with a project, for the tasks of that project. */
-export function TaskBoard({ title, projectId }: { title: string; projectId?: string }): JSX.Element {
+export function TaskBoard({ title, projectId, canAdd = true }: { title: string; projectId?: string; canAdd?: boolean }): JSX.Element {
   const { hasPermission, me } = useAuth();
   const userId = me?.user.id;
   const [params, setParams] = useSearchParams();
@@ -49,6 +49,7 @@ export function TaskBoard({ title, projectId }: { title: string; projectId?: str
   const tasks = useBusiness<Task[]>('/business/tasks', { q, assignee_id: who, project_id: projectId, status: view === 'done' ? 'completed' : open.join(','), page_size: 500 });
   const projects = useBusiness<Project[]>('/business/projects', { page_size: 500 }, hasPermission('projects.view') || hasPermission('projects.view_all'));
   const projectOptions = (projects.data ?? []).map((p) => ({ value: p.id, label: p.name }));
+  const addable = (projects.data ?? []).filter((p) => p.may_add_tasks).map((p) => ({ value: p.id, label: p.name }));
   const show = (id: string | null) => setParams((old) => { const next = new URLSearchParams(old); if (id) next.set('task', id); else next.delete('task'); return next; }, { replace: true });
 
   const move = async (task: Task, status: TaskStatus) => {
@@ -57,12 +58,12 @@ export function TaskBoard({ title, projectId }: { title: string; projectId?: str
     if (status === 'blocked') return setBlocking(task);
     await save.mutateAsync({ method: 'patch', path: `/business/tasks/${task.id}`, body: { status } }).catch((e) => setError(`${task.title}: ${describeApiError(e)}`));
   };
-  const statusPicker = (task: Task) => (
+  const statusPicker = (task: Task) => !task.may_edit ? <Status value={task.status} /> : (
     <select aria-label={`Status of ${task.title}`} className="mt-2 w-full rounded border border-ink-200 bg-white px-1.5 py-1 text-xs text-ink-700" value={task.status} onChange={(e) => void move(task, e.target.value as TaskStatus)}>
       {TASK_STATUSES.map((s) => <option key={s} value={s}>{words(s)}</option>)}
     </select>
   );
-  const add = hasPermission('tasks.create') && <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> New task</Button>;
+  const add = canAdd && hasPermission('tasks.create') && <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> New task</Button>;
 
   return (
     <div>
@@ -116,7 +117,7 @@ export function TaskBoard({ title, projectId }: { title: string; projectId?: str
       </Loaded>
       {adding && (
         <Modal title="New task" onClose={() => setAdding(false)}>
-          <RecordForm submit="Create task" onCancel={() => setAdding(false)} fields={taskFields(options, projectOptions, hasPermission('tasks.assign'), userId).map((f) => (f.name === 'project_id' && projectId ? { ...f, value: projectId } : f))}
+          <RecordForm submit="Create task" onCancel={() => setAdding(false)} fields={taskFields(options, addable, hasPermission('tasks.assign'), userId).map((f) => (f.name === 'project_id' && projectId ? { ...f, value: projectId } : f))}
             onSubmit={async (body) => { await save.mutateAsync({ path: '/business/tasks', body }); setAdding(false); }} />
         </Modal>
       )}
@@ -146,7 +147,7 @@ function TaskDialog({ id, onClose, projects }: { id: string; onClose: () => void
   const act = (work: Promise<unknown>) => { setError(null); work.catch((e) => setError(describeApiError(e))); };
   // Ticks show at once, while they are being saved.
   const saving = save.isPending ? (save.variables?.body as Partial<Task> | undefined)?.checklist : undefined;
-  const canAssign = hasPermission('tasks.assign');
+  const canAssign = hasPermission('tasks.assign') && Boolean(task.data?.may_comment);
   const titleOf = (taskId: string) => siblings.data?.find((t) => t.id === taskId)?.title ?? 'Another task';
 
   return (
@@ -159,9 +160,9 @@ function TaskDialog({ id, onClose, projects }: { id: string; onClose: () => void
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><h3 className="text-lg font-semibold">{t.title}</h3><div className="mt-1 flex gap-2"><Status value={t.status} /><Status value={t.priority} /></div></div>
               <div className="flex gap-2">
-                {t.status !== 'completed' && <Button onClick={() => act(patch({ status: 'completed' }))} disabled={save.isPending}>Complete</Button>}
-                {(canAssign || t.created_by === me?.user.id) && <Button variant="secondary" onClick={() => setEditing(true)}>Edit</Button>}
-                {canAssign && <Button variant="ghost" aria-label="Delete task" onClick={() => window.confirm(`Delete "${t.title}" for good?`) && act(save.mutateAsync({ method: 'delete', path: `/business/tasks/${id}` }).then(onClose))}><Trash2 className="h-4 w-4" /></Button>}
+                {t.may_edit && t.status !== 'completed' && <Button onClick={() => act(patch({ status: 'completed' }))} disabled={save.isPending}>Complete</Button>}
+                {t.may_edit && (canAssign || t.created_by === me?.user.id) && <Button variant="secondary" onClick={() => setEditing(true)}>Edit</Button>}
+                {canAssign && t.may_edit && <Button variant="ghost" aria-label="Delete task" onClick={() => window.confirm(`Delete "${t.title}" for good?`) && act(save.mutateAsync({ method: 'delete', path: `/business/tasks/${id}` }).then(onClose))}><Trash2 className="h-4 w-4" /></Button>}
               </div>
             </div>
             {error && <div role="alert"><Alert>{error}</Alert></div>}
@@ -174,14 +175,14 @@ function TaskDialog({ id, onClose, projects }: { id: string; onClose: () => void
               <ul className="space-y-1.5">
                 {(saving ?? t.checklist).map((c, i) => (
                   <li key={i} className="flex items-center gap-2 text-sm">
-                    <label className="flex flex-1 items-center gap-2"><input type="checkbox" className="h-4 w-4 rounded border-ink-300" checked={c.done} onChange={() => act(patch({ checklist: t.checklist.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) }))} />{c.text}</label>
-                    <button type="button" aria-label={`Remove ${c.text}`} className="p-1 text-ink-400 hover:text-red-700" onClick={() => act(patch({ checklist: t.checklist.filter((_, j) => j !== i) }))}><Trash2 className="h-3.5 w-3.5" /></button>
+                    <label className="flex flex-1 items-center gap-2"><input type="checkbox" className="h-4 w-4 rounded border-ink-300" checked={c.done} disabled={!t.may_edit} onChange={() => act(patch({ checklist: t.checklist.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) }))} />{c.text}</label>
+                    {t.may_edit && <button type="button" aria-label={`Remove ${c.text}`} className="p-1 text-ink-400 hover:text-red-700" onClick={() => act(patch({ checklist: t.checklist.filter((_, j) => j !== i) }))}><Trash2 className="h-3.5 w-3.5" /></button>}
                   </li>
                 ))}
               </ul>
-              <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (item.trim()) { act(patch({ checklist: [...t.checklist, { text: item.trim(), done: false }] })); setItem(''); } }}>
+              {t.may_edit && <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (item.trim()) { act(patch({ checklist: [...t.checklist, { text: item.trim(), done: false }] })); setItem(''); } }}>
                 <Input aria-label="New checklist item" placeholder="Add an item" value={item} onChange={(e) => setItem(e.target.value)} /><Button type="submit" variant="secondary">Add</Button>
-              </form>
+              </form>}
             </section>
             {(canAssign || (links.data?.length ?? 0) > 0) && (
               <section>
@@ -201,17 +202,17 @@ function TaskDialog({ id, onClose, projects }: { id: string; onClose: () => void
             )}
             <section>
               <h4 className="mb-2 text-sm font-semibold">Work done</h4>
-              <RecordForm key={`${t.actual_hours}${t.evidence}`} submit="Save" fields={[
+              {!t.may_edit ? <Facts items={[['Hours spent', t.actual_hours], ['Result or link', t.evidence]]} /> : <RecordForm key={`${t.actual_hours}${t.evidence}`} submit="Save" fields={[
                 { name: 'actual_hours', label: 'Hours spent', type: 'number', required: true, half: true, value: t.actual_hours, hint: t.estimate_hours !== null ? `Estimated: ${t.estimate_hours}` : undefined },
                 { name: 'evidence', label: 'Result or link', half: true, value: t.evidence },
-              ]} onSubmit={patch} />
+              ]} onSubmit={patch} />}
             </section>
             <section>
               <h4 className="mb-2 text-sm font-semibold">Comments</h4>
               <ul className="mb-4 space-y-3">
                 {comments.data?.map((c) => <li key={c.id} className="text-sm"><p className="whitespace-pre-wrap break-words">{c.body}</p><p className="text-xs text-ink-500">{nameOf(c.created_by)} · {dateTime(c.created_at)}</p></li>)}
               </ul>
-              <RecordForm key={comments.data?.length} submit="Comment" fields={[{ name: 'body', label: 'New comment', type: 'textarea', required: true }]} onSubmit={(body) => save.mutateAsync({ path: '/business/task-comments', body: { ...body, task_id: id } })} />
+              {t.may_comment && <RecordForm key={comments.data?.length} submit="Comment" fields={[{ name: 'body', label: 'New comment', type: 'textarea', required: true }]} onSubmit={(body) => save.mutateAsync({ path: '/business/task-comments', body: { ...body, task_id: id } })} />}
             </section>
           </div>
         )}

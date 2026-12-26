@@ -63,7 +63,6 @@ export function ProjectsPage(): JSX.Element {
 
 export function ProjectPage(): JSX.Element {
   const { id } = useParams();
-  const { hasPermission } = useAuth();
   const { options, nameOf } = usePeople();
   const clients = useClients();
   const project = useBusiness<Project>(`/business/projects/${id}`);
@@ -72,7 +71,7 @@ export function ProjectPage(): JSX.Element {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const act = (work: Promise<unknown>) => { setError(null); work.catch((e) => setError(describeApiError(e))); };
-  const canEdit = hasPermission('projects.manage');
+  const canEdit = Boolean(project.data?.may_edit);
   return (
     <Loaded query={project}>
       {(p) => (
@@ -110,7 +109,7 @@ export function ProjectPage(): JSX.Element {
               )}
             </Card>
           </div>
-          <TaskBoard title="Tasks" projectId={p.id} />
+          <TaskBoard title="Tasks" projectId={p.id} canAdd={p.may_add_tasks} />
           {editing && (
             <Modal title="Edit project" onClose={() => setEditing(false)}>
               <RecordForm submit="Save" onCancel={() => setEditing(false)} fields={projectFields(options, clients, p)} onSubmit={async (body) => { await save.mutateAsync({ method: 'patch', path: `/business/projects/${p.id}`, body }); setEditing(false); }} />

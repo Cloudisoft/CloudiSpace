@@ -3,6 +3,7 @@ import { Lock, Plus, Trash2, X } from 'lucide-react';
 import { useRoles, type RoleWithPermissions } from '../../hooks/useUsers';
 import { useCreateRole, useDeleteRole, usePermissionCatalog, useUpdateRole } from '../../hooks/useRoleAdmin';
 import { Alert, Badge, Button, Card, Input, Label } from '../../components/ui';
+import { roleName } from '../../lib/format';
 import { ApiClientError } from '../../lib/apiClient';
 
 export function RolesSettingsPage(): JSX.Element {
@@ -30,8 +31,8 @@ export function RolesSettingsPage(): JSX.Element {
         <div>
           <h2 className="text-base font-semibold text-ink-900">Roles</h2>
           <p className="mt-1 text-sm text-ink-500">
-            The 5 system roles ship fixed. Create custom roles for your organization with any
-            combination of permissions.
+            The built-in roles can't be changed. Create your own role to choose exactly what people
+            with it may do, then give it to them under User accounts.
           </p>
         </div>
         <Button onClick={() => setCreating(true)}>
@@ -74,7 +75,7 @@ function RoleCard({ role, onEdit }: { role: RoleWithPermissions; onEdit: () => v
       <div className="flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold text-ink-900">{role.name.replace(/_/g, ' ')}</h3>
+            <h3 className="text-sm font-semibold text-ink-900">{roleName(role.name)}</h3>
             {role.is_system_role && (
               <Badge>
                 <Lock className="mr-1 inline h-3 w-3" /> system
@@ -168,7 +169,7 @@ function RoleForm({
         <X className="h-4 w-4" />
       </button>
       <h3 className="text-sm font-semibold text-ink-900">
-        {mode === 'create' ? 'Create role' : `Edit ${role?.name.replace(/_/g, ' ')}`}
+        {mode === 'create' ? 'Create role' : `Edit ${roleName(role?.name ?? '')}`}
       </h3>
       <form className="mt-4 space-y-4" onSubmit={handleSubmit}>
         {error && <Alert>{error}</Alert>}
@@ -191,7 +192,7 @@ function RoleForm({
                         onChange={() => toggle(p.key)}
                         className="h-4 w-4 rounded border-ink-300"
                       />
-                      {p.key}
+                      {p.description}
                     </label>
                   ))}
                 </div>

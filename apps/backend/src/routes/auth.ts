@@ -54,12 +54,15 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
     try {
       // 2. Create the organization + settings row.
-      const slug = await generateUniqueOrgSlug(supabaseAdmin, body.organization_name);
-      const { data: org, error: orgError } = await supabaseAdmin
+      // Someone may register a company of the same name at the same moment
+      // and take the slug between the check and the insert.
+      const createOrg = async () => supabaseAdmin
         .from('organizations')
-        .insert({ name: body.organization_name, slug, timezone: body.timezone })
+        .insert({ name: body.organization_name, slug: await generateUniqueOrgSlug(supabaseAdmin, body.organization_name), timezone: body.timezone })
         .select('id, name, slug, timezone, status, created_at, updated_at')
         .single();
+      let { data: org, error: orgError } = await createOrg();
+      for (let retry = 0; retry < 5 && orgError?.code === '23505'; retry += 1) ({ data: org, error: orgError } = await createOrg());
       if (orgError || !org) throw orgError ?? new Error('Organization creation failed');
 
       const { error: settingsError } = await supabaseAdmin

@@ -8,8 +8,8 @@ import { useBusiness, useSave } from '../../hooks/useBusiness';
 import { describeApiError } from '../../lib/apiClient';
 import { amount, day, isoDay, isPast, monthName, words } from '../../lib/format';
 
-const paidOf = (i: Invoice) => i.payments.reduce((sum, p) => sum + (p.kind === 'refund' ? -p.amount : p.amount), 0);
-const stateOf = (i: Invoice) => (i.status !== 'issued' ? i.status : paidOf(i) >= i.amount ? 'paid' : isPast(i.due_on) ? 'overdue' : paidOf(i) > 0 ? 'partly_paid' : 'issued');
+export const paidOf = (i: Invoice) => i.payments.reduce((sum, p) => sum + (p.kind === 'refund' ? -p.amount : p.amount), 0);
+export const stateOf = (i: Invoice) => (i.status !== 'issued' ? i.status : paidOf(i) >= i.amount ? 'paid' : isPast(i.due_on) ? 'overdue' : paidOf(i) > 0 ? 'partly_paid' : 'issued');
 
 export function FinancePage(): JSX.Element {
   const [tab, setTab] = useTab(['invoices', 'expenses', 'targets'] as const);

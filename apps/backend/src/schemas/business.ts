@@ -32,6 +32,7 @@ const employee = z.object({
   joined_on: date.nullish(),
   left_on: date.nullish(),
 });
+const accessLevel = z.enum(['view', 'edit', 'full']);
 const client = z.object({
   name: name(), contact_name: optional(200), email, phone: optional(40), owner_id: id, status: z.enum(['active', 'inactive']).optional(),
 });
@@ -101,6 +102,7 @@ export const schemas = {
   payrollRun: { create: z.object({ month, currency }), update: z.object({ status: z.enum(['draft', 'approved', 'paid']), paid_on: date.optional() }) },
   payslip: { update: z.object({ additions: z.number().nonnegative().optional(), deductions: z.number().nonnegative().optional(), note: optional(500) }) },
   client: { create: client, update: partial(client) },
+  clientAccess: { create: z.object({ client_id: uuidSchema, user_id: uuidSchema, level: accessLevel }), update: z.object({ level: accessLevel }) },
   lead: {
     create: lead.refine((v) => v.email || v.phone, { message: 'Enter an email address or a phone number.', path: ['email'] }),
     update: partial(lead.extend({ stage: z.enum(ALL_LEAD_STAGES), lost_reason: optional(1000) })),

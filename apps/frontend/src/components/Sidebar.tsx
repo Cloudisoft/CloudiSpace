@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { ChevronDown, LogOut, Settings, User as UserIcon } from 'lucide-react';
 import clsx from 'clsx';
 import { NAV_GROUPS } from '../lib/navigation';
+import { roleName } from '../lib/format';
 import { Brand } from './Brand';
 import { useAuth } from '../hooks/useAuth';
 
@@ -23,7 +24,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
   }, []);
 
   const initial = (me?.user.full_name || me?.user.email || '?').trim().charAt(0).toUpperCase();
-  const roleLabel = me?.roles[0]?.name.replace(/_/g, ' ') ?? '';
+  const roleLabel = me?.roles[0] ? roleName(me.roles[0].name) : '';
 
   return (
     <>

@@ -25,21 +25,21 @@ export function CrmLeadPage(): JSX.Element {
   const { move, dialog, error } = useMoveLead();
   const [open, setOpen] = useState<'edit' | 'project' | 'call' | 'delete' | null>(null);
   const [called, setCalled] = useState(false);
-  const canEdit = hasPermission('crm.edit');
   const close = () => setOpen(null);
 
   return (
     <Loaded query={lead}>
       {(l) => {
-        const canStartProject = hasPermission('projects.manage') && ['won', 'initial_payment_received'].includes(l.stage);
+        const canEdit = l.may_edit;
+        const canStartProject = canEdit && hasPermission('projects.manage') && ['won', 'initial_payment_received'].includes(l.stage);
         return (
           <div>
             <Link to="/crm" className="text-sm text-royal-700 hover:underline">All leads</Link>
             <PageHeader title={l.title} note={[l.contact_name, l.company].filter(Boolean).join(', ')}>
-              {l.phone && hasPermission('calls.manage') && hasPermission('leads.create') && <Button variant="secondary" onClick={() => setOpen('call')}><PhoneCall className="h-4 w-4" /> Call with AI</Button>}
+              {canEdit && l.phone && hasPermission('calls.manage') && hasPermission('leads.create') && <Button variant="secondary" onClick={() => setOpen('call')}><PhoneCall className="h-4 w-4" /> Call with AI</Button>}
               {canStartProject && <Button onClick={() => setOpen('project')}>Create project</Button>}
               {canEdit && <Button variant="secondary" onClick={() => setOpen('edit')}>Edit</Button>}
-              {hasPermission('crm.delete') && <Button variant="ghost" onClick={() => setOpen('delete')}>Delete</Button>}
+              {canEdit && hasPermission('crm.delete') && <Button variant="ghost" onClick={() => setOpen('delete')}>Delete</Button>}
             </PageHeader>
             {error && <div className="mb-4" role="alert"><Alert>{error}</Alert></div>}
             {called && <div className="mb-4" role="status"><Alert variant="success">The call was placed. Its result appears in the timeline when it ends.</Alert></div>}
@@ -55,6 +55,7 @@ export function CrmLeadPage(): JSX.Element {
                     <span className="whitespace-nowrap text-xs text-ink-500">since {day(l.stage_changed_at)}</span>
                   </div>
                   <Facts items={[
+                    ...(l.client_id ? [['Client', <Link key="c" className="text-royal-700 hover:underline" to={`/clients/${l.client_id}`}>Open the client</Link>] as [string, JSX.Element]] : []),
                     ['Value', l.value ? amount(l.value, l.currency) : null], ['Owner', nameOf(l.owner_id)],
                     ['Email', l.email && <a className="text-royal-700 hover:underline" href={`mailto:${l.email}`}>{l.email}</a>], ['Phone', l.phone],
                     ['Source', words(l.source)], ['Service', l.service], ['Expected to close', day(l.expected_close_on)], ['Next follow-up', dateTime(l.next_follow_up_at)],
