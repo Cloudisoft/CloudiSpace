@@ -33,6 +33,8 @@ interface Base {
 export interface Person {
   id: string;
   full_name: string;
+  /** Whether their role can open tasks. */
+  takes_tasks: boolean;
 }
 export interface Department extends Base {
   name: string;
@@ -186,6 +188,22 @@ export interface TaskComment extends Base {
   task_id: string;
   body: string;
 }
+export interface TaskFile extends Base {
+  task_id: string;
+  name: string;
+  mime_type: string;
+  size_bytes: number;
+}
+/** Written by the database when a task moves or changes hands. */
+export interface TaskEvent extends Base {
+  task_id: string;
+  kind: 'status' | 'assigned';
+  from_status: TaskStatus | null;
+  to_status: TaskStatus | null;
+  from_user: string | null;
+  to_user: string | null;
+  reason: string | null;
+}
 export interface Invoice extends Base {
   number: string;
   client_id: string;
@@ -237,7 +255,7 @@ export interface BusinessMetrics {
 }
 
 export interface AttentionItem {
-  kind: 'task_overdue' | 'follow_up' | 'leave' | 'approval' | 'invoice_overdue';
+  kind: 'task_assigned' | 'task_overdue' | 'follow_up' | 'leave' | 'approval' | 'invoice_overdue';
   id: string;
   title: string;
   when: string | null;

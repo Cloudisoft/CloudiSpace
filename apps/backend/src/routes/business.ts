@@ -1,6 +1,6 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { DOCUMENT_KINDS, type AttentionItem, type EmployeeDocument, type SearchHit } from '@cloudios/shared';
+import { DOCUMENT_KINDS, type AttentionItem, type EmployeeDocument, type Person, type SearchHit, type TaskFile } from '@cloudios/shared';
 import { authenticate, requireAnyPermission, requirePermission } from '../middleware/auth.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '../lib/errors.js';
 import { normalizePhoneNumber } from '../lib/phone.js';
@@ -23,20 +23,61 @@ const DOCUMENT_TYPES = new Set([
   'application/pdf', 'image/png', 'image/jpeg', 'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
-const documentKey = (organizationId: string, id: string) => `employee-documents/${organizationId}/${id}`;
+const TASK_FILE_TYPES = new Set([
+  ...DOCUMENT_TYPES, 'image/webp', 'image/gif', 'image/heic', 'text/plain', 'text/csv', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+]);
+type FileTable = 'employee_documents' | 'task_files';
+const fileKey = (table: FileTable, organizationId: string, id: string) => `${table.replace('_', '-')}/${organizationId}/${id}`;
+
+async function storeUpload(req: FastifyRequest, table: FileTable, values: object, types: Set<string>, wrongType: string): Promise<EmployeeDocument | TaskFile> {
+  if (!req.isMultipart()) throw new ValidationError('Send the file as an upload.');
+  const file = await req.file({ limits: { fileSize: 15 * 1024 * 1024 } });
+  if (!file) throw new ValidationError('Choose a file.');
+  if (!types.has(file.mimetype)) throw new ValidationError(wrongType);
+  const data = await file.toBuffer().catch(() => {
+    throw new ValidationError('The file is larger than 15 MB.');
+  });
+  if (data.length === 0) throw new ValidationError('The file is empty.');
+  const db = userDb(req);
+  // The row goes first: the database decides whether this is allowed.
+  const row = await rows<EmployeeDocument | TaskFile>(
+    db.from(table).insert({ ...values, name: file.filename.slice(0, 200) || 'file', mime_type: file.mimetype, size_bytes: data.length }).select('*').single(),
+  );
+  try {
+    await getStorageAdapter().putObject(fileKey(table, req.user!.organizationId, row.id), data, file.mimetype);
+  } catch (error) {
+    await db.from(table).delete().eq('id', row.id);
+    throw error;
+  }
+  return row;
+}
+async function sendFile(req: FastifyRequest, reply: FastifyReply, table: FileTable) {
+  const row = await rows<EmployeeDocument | TaskFile | null>(userDb(req).from(table).select('*').eq('id', idOf(req)).maybeSingle());
+  if (!row) throw new NotFoundError();
+  const data = await getStorageAdapter().getObject(fileKey(table, req.user!.organizationId, row.id));
+  // Always a download: a file someone uploaded never opens as a page here.
+  return reply
+    .header('Content-Type', row.mime_type)
+    .header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(row.name)}`)
+    .header('X-Content-Type-Options', 'nosniff')
+    .send(data);
+}
+async function removeFile(req: FastifyRequest, table: FileTable) {
+  const id = idOf(req);
+  const row = await rows<{ id: string } | null>(userDb(req).from(table).delete().eq('id', id).select('id').maybeSingle());
+  if (!row) throw new NotFoundError('This does not exist, or you are not allowed to delete it.');
+  await getStorageAdapter().deleteObject(fileKey(table, req.user!.organizationId, id));
+  return ok({ deleted: true });
+}
 
 export async function businessRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', authenticate);
 
   // --- People ---------------------------------------------------------------
-  // Every signed-in member may see the names of colleagues, to know who a
-  // task or lead belongs to. Anything more comes from /employees.
-  app.get('/people', async (req) => {
-    const { data, error } = await getSupabaseAdmin()
-      .from('users').select('id, full_name, email').eq('organization_id', req.user!.organizationId).eq('status', 'active').order('full_name');
-    if (error) throw error;
-    return ok((data ?? []).map((person) => ({ id: person.id, full_name: person.full_name || person.email })));
-  });
+  // Names of colleagues, to know who a task or lead belongs to. The database
+  // leaves them out for roles that don't share work, such as Marketing.
+  app.get('/people', async (req) => ok(await rows<Person[]>(userDb(req).rpc('colleagues'))));
   resource(app, '/departments', {
     table: 'departments', order: { column: 'name', ascending: true }, view: [],
     create: { schema: schemas.department.create, permissions: ['employees.manage'] },
@@ -98,46 +139,10 @@ export async function businessRoutes(app: FastifyInstance): Promise<void> {
   app.post('/employees/:id/documents', { preHandler: requirePermission('documents.manage') }, async (req, reply) => {
     const employeeId = idOf(req);
     const { kind } = z.object({ kind: z.enum(DOCUMENT_KINDS).default('other') }).parse(req.query);
-    if (!req.isMultipart()) throw new ValidationError('Send the document as a file upload.');
-    const file = await req.file({ limits: { fileSize: 15 * 1024 * 1024 } });
-    if (!file) throw new ValidationError('Choose a file.');
-    if (!DOCUMENT_TYPES.has(file.mimetype)) throw new ValidationError('Upload a PDF, Word document, PNG or JPEG.');
-    const data = await file.toBuffer().catch(() => {
-      throw new ValidationError('The file is larger than 15 MB.');
-    });
-    if (data.length === 0) throw new ValidationError('The file is empty.');
-    const db = userDb(req);
-    // The row goes first: the database decides whether this is allowed.
-    const row = await rows<EmployeeDocument>(
-      db.from('employee_documents')
-        .insert({ employee_id: employeeId, kind, name: file.filename.slice(0, 200) || 'document', mime_type: file.mimetype, size_bytes: data.length })
-        .select('*').single(),
-    );
-    try {
-      await getStorageAdapter().putObject(documentKey(req.user!.organizationId, row.id), data, file.mimetype);
-    } catch (error) {
-      await db.from('employee_documents').delete().eq('id', row.id);
-      throw error;
-    }
-    return reply.status(201).send(ok(row));
+    return reply.status(201).send(ok(await storeUpload(req, 'employee_documents', { employee_id: employeeId, kind }, DOCUMENT_TYPES, 'Upload a PDF, Word document, PNG or JPEG.')));
   });
-  app.get('/employee-documents/:id/file', async (req, reply) => {
-    const row = await rows<EmployeeDocument | null>(userDb(req).from('employee_documents').select('*').eq('id', idOf(req)).maybeSingle());
-    if (!row) throw new NotFoundError();
-    const data = await getStorageAdapter().getObject(documentKey(req.user!.organizationId, row.id));
-    return reply
-      .header('Content-Type', row.mime_type)
-      .header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(row.name)}`)
-      .header('X-Content-Type-Options', 'nosniff')
-      .send(data);
-  });
-  app.delete('/employee-documents/:id', { preHandler: requirePermission('documents.manage') }, async (req) => {
-    const id = idOf(req);
-    const row = await rows<{ id: string } | null>(userDb(req).from('employee_documents').delete().eq('id', id).select('id').maybeSingle());
-    if (!row) throw new NotFoundError();
-    await getStorageAdapter().deleteObject(documentKey(req.user!.organizationId, id));
-    return ok({ deleted: true });
-  });
+  app.get('/employee-documents/:id/file', (req, reply) => sendFile(req, reply, 'employee_documents'));
+  app.delete('/employee-documents/:id', { preHandler: requirePermission('documents.manage') }, (req) => removeFile(req, 'employee_documents'));
 
   // --- CRM ------------------------------------------------------------------
   resource(app, '/clients', {
@@ -215,8 +220,29 @@ export async function businessRoutes(app: FastifyInstance): Promise<void> {
     filters: ['status', 'assignee_id', 'project_id', 'priority', 'parent_id'], search: ['title'],
     create: { schema: schemas.task.create, permissions: ['tasks.create'] },
     update: { schema: schemas.task.update, permissions: TASKS },
-    remove: { permissions: ['tasks.assign'] },
   });
+  app.delete('/tasks/:id', { preHandler: requirePermission('tasks.assign') }, async (req) => {
+    const id = idOf(req);
+    const db = userDb(req);
+    const files = await rows<{ id: string }[]>(db.from('task_files').select('id').eq('task_id', id));
+    const row = await rows<{ id: string } | null>(db.from('tasks').delete().eq('id', id).select('id').maybeSingle());
+    if (!row) throw new NotFoundError('This does not exist, or you are not allowed to delete it.');
+    for (const file of files) await getStorageAdapter().deleteObject(fileKey('task_files', req.user!.organizationId, file.id));
+    return ok({ deleted: true });
+  });
+  /** Assign, take back (no person), or hand over with a reason. The database
+   * decides which of these the caller may do. */
+  app.post('/tasks/:id/assign', { preHandler: requireAnyPermission(['tasks.assign', 'tasks.transfer']) }, async (req) => {
+    const { person_id, reason } = schemas.taskAssign.parse(req.body);
+    await rows(userDb(req).rpc('assign_task', { task: idOf(req), person: person_id ?? null, why: reason ?? null }));
+    return ok({ assigned: true });
+  });
+  resource(app, '/task-events', { table: 'task_events', order: { column: 'created_at', ascending: true }, view: TASKS, filters: ['task_id'] });
+  resource(app, '/task-files', { table: 'task_files', order: { column: 'created_at', ascending: true }, view: TASKS, filters: ['task_id'] });
+  app.post('/tasks/:id/files', { preHandler: requireAnyPermission(TASKS) }, async (req, reply) =>
+    reply.status(201).send(ok(await storeUpload(req, 'task_files', { task_id: idOf(req) }, TASK_FILE_TYPES, 'Upload a PDF, an image, a text file, or a Word, Excel or PowerPoint file.'))));
+  app.get('/task-files/:id/file', { preHandler: requireAnyPermission(TASKS) }, (req, reply) => sendFile(req, reply, 'task_files'));
+  app.delete('/task-files/:id', { preHandler: requireAnyPermission(TASKS) }, (req) => removeFile(req, 'task_files'));
   resource(app, '/task-comments', {
     table: 'task_comments', order: { column: 'created_at', ascending: true }, view: TASKS, filters: ['task_id'],
     create: { schema: schemas.taskComment.create, permissions: TASKS },
@@ -273,9 +299,14 @@ export async function businessRoutes(app: FastifyInstance): Promise<void> {
     const can = (key: string) => me.permissions.includes(key);
     const soon = new Date(Date.now() + 24 * 3600_000).toISOString();
     const empty = Promise.resolve([] as never[]);
-    const [tasks, leads, leave, approvals, invoices] = await Promise.all([
+    const [tasks, given, leads, leave, approvals, invoices] = await Promise.all([
       TASKS.some(can)
         ? rows<{ id: string; title: string; due_on: string }[]>(db.from('tasks').select('id, title, due_on').eq('assignee_id', me.id).neq('status', 'completed').lt('due_on', today()).order('due_on').limit(20)) : empty,
+      // Work that others gave this person in the last week and that waits to be started.
+      TASKS.some(can)
+        ? rows<{ task_id: string; created_at: string; tasks: { title: string; due_on: string | null } }[]>(db.from('task_events').select('task_id, created_at, tasks!inner(title, due_on, status, assignee_id)')
+          .eq('kind', 'assigned').eq('to_user', me.id).neq('created_by', me.id).eq('tasks.assignee_id', me.id).eq('tasks.status', 'assigned')
+          .gte('created_at', new Date(Date.now() - 7 * 24 * 3600_000).toISOString()).order('created_at', { ascending: false }).limit(20)) : empty,
       CRM.some(can)
         ? rows<{ id: string; title: string; next_follow_up_at: string }[]>(db.from('crm_leads').select('id, title, next_follow_up_at').eq('owner_id', me.id).lte('next_follow_up_at', soon).not('stage', 'in', '(won,initial_payment_received,project_created,lost,disqualified,cancelled)').order('next_follow_up_at').limit(20)) : empty,
       can('leave.approve')
@@ -289,6 +320,8 @@ export async function businessRoutes(app: FastifyInstance): Promise<void> {
     const items: AttentionItem[] = [
       ...approvals.map((a) => ({ kind: 'approval' as const, id: a.id, title: a.summary, when: a.created_at, path: '/cloudispace/approvals' })),
       ...tasks.map((t) => ({ kind: 'task_overdue' as const, id: t.id, title: t.title, when: t.due_on, path: `/tasks?task=${t.id}` })),
+      ...given.filter((g, i) => given.findIndex((x) => x.task_id === g.task_id) === i && !tasks.some((t) => t.id === g.task_id))
+        .map((g) => ({ kind: 'task_assigned' as const, id: g.task_id, title: g.tasks.title, when: g.created_at, path: `/tasks?task=${g.task_id}` })),
       ...leads.map((l) => ({ kind: 'follow_up' as const, id: l.id, title: l.title, when: l.next_follow_up_at, path: `/crm/${l.id}` })),
       ...leave.filter((l) => l.employees.user_id !== me.id).map((l) => ({ kind: 'leave' as const, id: l.id, title: l.employees.full_name, when: l.starts_on, path: '/people?tab=leave' })),
       ...invoices.filter((i) => paid(i.payments) < i.amount).slice(0, 20).map((i) => ({ kind: 'invoice_overdue' as const, id: i.id, title: i.number, when: i.due_on, path: '/finance' })),

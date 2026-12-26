@@ -25,11 +25,11 @@ void main(){
   float along=distance(q/r*radius,dir*radius);
   float day=smoothstep(-.12,.1,sun);
 
-  vec3 night=vec3(.020,.012,.055), purple=vec3(.27,.12,.62), ember=vec3(1.,.34,.09), gold=vec3(1.,.70,.28), white=vec3(1.,.95,.86);
+  vec3 night=vec3(.030,.002,.078), purple=vec3(.46,.05,.80), ember=vec3(1.,.27,.02), gold=vec3(1.,.74,.10), white=vec3(1.,.95,.86);
   float near=exp(-along*1.9), close=exp(-along*5.5);
   vec3 col;
   if(d>0.){
-    col=mix(night,vec3(.060,.035,.150),exp(-d*2.2));
+    col=mix(night,vec3(.070,.010,.165),exp(-d*2.2));
     col+=vec3(.86,.86,1.)*(dots(uv*30.,.22)+dots(uv*70.+3.,.14)*.6)*smoothstep(.03,.4,d)*(1.-near*.8*day);
     col+=purple*exp(-d*8.)*(.3+.7*near)*(1.-close*.75*day)*(.35+.65*day);
     col+=ember*exp(-d*11.)*near*day*1.05;
@@ -40,7 +40,7 @@ void main(){
     float warp=fbm(ground*1.3+4.), cloud=smoothstep(.42,.86,fbm(ground*vec2(1.5,2.4)+warp*1.4));
     float depth=-d, graze=exp(-depth*7.);
     float relief=clamp((cloud-smoothstep(.42,.86,fbm(ground*vec2(1.5,2.4)+warp*1.4+dir*.05-vec2(0,.06))))*2.4+.55,0.,1.4);
-    col=vec3(.018,.012,.048)+vec3(.10,.055,.24)*cloud*(.35+graze);
+    col=vec3(.026,.003,.070)+vec3(.14,.03,.28)*cloud*(.35+graze);
     col+=mix(purple,ember,near*graze)*cloud*relief*graze*(.35+1.9*near)*day;
     col+=gold*cloud*relief*exp(-depth*20.)*close*1.7*day;
     float town=smoothstep(.55,.85,fbm(ground*2.1+9.))*(dots(uv*60.,.8)+dots(uv*95.+5.,.7)*.7)*2.2;

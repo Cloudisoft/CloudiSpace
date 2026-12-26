@@ -139,3 +139,13 @@ export const api = {
     request<T>(path, { method: 'PUT', body: payload !== undefined ? JSON.stringify(payload) : undefined }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 };
+
+/** Saves a file that needs the session to be fetched, under its own name. */
+export async function downloadFile(path: string, name: string): Promise<void> {
+  const url = URL.createObjectURL(await api.getBlob(path));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

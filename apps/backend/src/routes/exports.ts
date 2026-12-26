@@ -9,11 +9,8 @@
  * organization_id only), so Phase 14 only had to add the `type` filter
  * and generalize the filename/content-type-by-extension logic below.
  *
- * Every export type shares `cdr.export`-or-equivalent history visibility
- * here for simplicity (spec 65's "show export history" requirement is
- * one unified view) - what a user can QUEUE a given export type is still
- * separately gated per-entity (leads.view, messaging.manage) in each
- * export-creating route.
+ * An export holds the data it was made from, so seeing and downloading it
+ * takes the same permission as making one.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { authenticate } from '../middleware/auth.js';
@@ -42,12 +39,11 @@ function fileShapeFor(type: ExportType): { extension: 'csv' | 'xlsx'; contentTyp
   };
 }
 
-// Every export-creating route already gates queuing a NEW export behind
-// its own entity permission (cdr.export, leads.view, messaging.manage).
-// The unified history view here just needs to confirm the caller holds
-// at least one of those - it never widens what any single export type's
-// route itself requires.
+/** Same rule as export_permission() in the database. */
+const permissionOf = (type: string): string => (type.startsWith('leads') ? 'leads.view' : /^(sms|email)/.test(type) ? 'messaging.manage' : 'cdr.export');
+const EXPORT_TYPES: ExportType[] = ['cdr_csv', 'cdr_xlsx', 'leads_csv', 'leads_xlsx', 'sms_messages_csv', 'sms_messages_xlsx', 'email_messages_csv', 'email_messages_xlsx'];
 const EXPORT_VIEW_PERMISSIONS = ['cdr.export', 'leads.view', 'messaging.manage'];
+const maySee = (req: FastifyRequest, type: string): boolean => req.user!.permissions.includes(permissionOf(type));
 function requireAnyExportPermission() {
   return async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
     if (!req.user) throw new UnauthorizedError();
@@ -70,7 +66,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
 
     const from = (query.page - 1) * query.page_size;
     const to = from + query.page_size - 1;
-    let builder = supabase.from('exports').select('*', { count: 'exact' }).eq('organization_id', orgId);
+    let builder = supabase.from('exports').select('*', { count: 'exact' }).eq('organization_id', orgId).in('type', EXPORT_TYPES.filter((type) => maySee(req, type)));
     if (query.type) builder = builder.eq('type', query.type);
     builder = builder.order('created_at', { ascending: false }).range(from, to);
 
@@ -89,7 +85,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
 
     const { data: exportRow, error } = await supabase.from('exports').select('*').eq('id', id).maybeSingle();
     if (error) throw error;
-    if (!exportRow || exportRow.organization_id !== orgId) throw new NotFoundError('Export not found.');
+    if (!exportRow || exportRow.organization_id !== orgId || !maySee(req, exportRow.type)) throw new NotFoundError('Export not found.');
 
     return ok(withDownloadUrl(exportRow));
   });
@@ -102,7 +98,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
     const orgId = req.user!.organizationId;
 
     const { data: exportRow } = await supabase.from('exports').select('*').eq('id', id).maybeSingle();
-    if (!exportRow || exportRow.organization_id !== orgId) throw new NotFoundError('Export not found.');
+    if (!exportRow || exportRow.organization_id !== orgId || !maySee(req, exportRow.type)) throw new NotFoundError('Export not found.');
     if (exportRow.status !== 'ready' || !exportRow.file_storage_path) {
       throw new ValidationError('This export is not ready yet.');
     }

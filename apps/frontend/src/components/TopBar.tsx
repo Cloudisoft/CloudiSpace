@@ -9,7 +9,7 @@ import { dateTime, day, words } from '../lib/format';
 import { CloudiPanel } from '../pages/cloudi/CloudiChat';
 
 const KIND: Record<AttentionItem['kind'], string> = {
-  approval: 'Cloudi waits for your approval', task_overdue: 'Task overdue', follow_up: 'Follow-up due', leave: 'Leave request to decide', invoice_overdue: 'Invoice overdue',
+  approval: 'Cloudi waits for your approval', task_assigned: 'Task assigned to you', task_overdue: 'Task overdue', follow_up: 'Follow-up due', leave: 'Leave request to decide', invoice_overdue: 'Invoice overdue',
 };
 
 export function TopBar({ onMenu }: { onMenu: () => void }): JSX.Element {
@@ -45,7 +45,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }): JSX.Element {
       <div className="relative min-w-0 max-w-md flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
         <input
-          type="search" aria-label="Search leads, clients, projects, tasks and people" placeholder="Search" value={text}
+          type="search" aria-label="Search" placeholder="Search" value={text}
           onChange={(e) => { setText(e.target.value); setOpen('search'); }} onFocus={() => setOpen('search')}
           className="w-full rounded-md border border-white/15 bg-white/10 py-1.5 pl-9 pr-3 text-sm text-white placeholder:text-ink-300 focus:border-gold-500 focus:outline-none"
         />

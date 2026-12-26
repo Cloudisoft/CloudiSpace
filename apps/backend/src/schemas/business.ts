@@ -115,6 +115,7 @@ export const schemas = {
     update: partial(task.extend({ actual_hours: z.number().nonnegative().max(9999), blocked_reason: optional(1000), evidence: optional(5000) })),
   },
   taskComment: { create: z.object({ task_id: uuidSchema, body: name(5000) }) },
+  taskAssign: z.object({ person_id: id, reason: optional(1000) }),
   taskDependency: { create: z.object({ task_id: uuidSchema, depends_on_id: uuidSchema }) },
   invoice: { create: invoice, update: partial(invoice.extend({ status: z.enum(['draft', 'issued', 'void']) })) },
   payment: {

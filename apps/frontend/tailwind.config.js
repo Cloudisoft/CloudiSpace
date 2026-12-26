@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
-// CloudiSpace brand: near-black and deep purple surfaces, orange-to-gold accents.
+// CloudiSpace brand: the colors of the logo. Deep violet night,
+// orange to yellow accents, violet for actions.
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
@@ -7,19 +8,19 @@ export default {
       colors: {
         // Accent. 500 marks active states and highlights.
         gold: {
-          DEFAULT: '#F2A93B',
-          50: '#FFF8EB',
-          100: '#FEECC9',
-          200: '#FCD98E',
-          300: '#F9C25A',
-          400: '#F5B347',
-          500: '#F2A93B',
-          600: '#C97A12',
-          700: '#97560B',
-          800: '#74420D',
-          900: '#4F2D09',
+          DEFAULT: '#FEBD04',
+          50: '#FFFAE5',
+          100: '#FFF1BF',
+          200: '#FFE680',
+          300: '#FFE903',
+          400: '#FED003',
+          500: '#FEBD04',
+          600: '#C77700',
+          700: '#955000',
+          800: '#743C00',
+          900: '#4F2800',
         },
-        flame: { 400: '#FB8A4A', 500: '#F26B2A' },
+        flame: { 400: '#FC7C00', 500: '#FE4D00' },
         // Purple-tinted neutrals for text, borders and page backgrounds.
         ink: {
           50: '#F7F6FB',
@@ -42,8 +43,8 @@ export default {
           700: '#9A0C22',
           800: '#6D0818',
         },
-        navy: { 800: '#1E1642', 900: '#130D2E', 950: '#0A0719' },
-        royal: { 500: '#6D45D9', 700: '#4B2AA3' },
+        navy: { 800: '#200A45', 900: '#0F0024', 950: '#090016' },
+        royal: { 400: '#C619F8', 500: '#A50DEB', 700: '#7A0AB3' },
       },
       fontFamily: {
         sans: [

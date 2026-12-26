@@ -6,7 +6,7 @@ import { choices, Empty, Facts, Loaded, Modal, PageHeader, RecordForm, selectCla
 import { Alert, Button, Card } from '../../components/ui';
 import { useAuth } from '../../hooks/useAuth';
 import { useBusiness, useSave } from '../../hooks/useBusiness';
-import { api, describeApiError } from '../../lib/apiClient';
+import { api, describeApiError, downloadFile } from '../../lib/apiClient';
 import { amount, dateTime, day, isoDay, monthName, words } from '../../lib/format';
 import { useQueryClient } from '@tanstack/react-query';
 import { employeeFields, hours, LeaveTable, useEmployees } from './PeoplePage';
@@ -80,14 +80,7 @@ function Person({ employee: e, mine }: { employee: Employee; mine: boolean }): J
       setUploading(false);
     }
   };
-  const download = async (d: EmployeeDocument) => {
-    const url = URL.createObjectURL(await api.getBlob(`/business/employee-documents/${d.id}/file`));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = d.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  };
+  const download = (d: EmployeeDocument) => downloadFile(`/business/employee-documents/${d.id}/file`, d.name);
 
   return (
     <div>

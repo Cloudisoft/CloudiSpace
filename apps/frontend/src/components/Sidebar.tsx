@@ -37,9 +37,8 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
         'border-r border-white/10 bg-navy-900 text-white',
       )}
     >
-      <div className="relative overflow-hidden px-5 pb-7 pt-5">
-        <div aria-hidden="true" className="absolute left-1/2 top-full h-[600px] w-[600px] -translate-x-1/2 -translate-y-3 rounded-full border-t border-gold-300 bg-navy-900 shadow-[0_-1px_10px_#F26B2A,0_-6px_34px_#6D45D9]" />
-        <Brand className="relative text-[1.45rem]" />
+      <div className="px-5 pb-3 pt-5">
+        <Brand className="w-36" />
       </div>
 
       <nav className="scroll-fast flex-1 overflow-y-auto px-3 py-4">
@@ -57,7 +56,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                       className={({ isActive }) =>
                         clsx(
                           'flex select-none items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-100',
-                          isActive ? 'bg-white/10 font-semibold text-white [&_svg]:text-gold-400' : 'text-ink-300 hover:bg-white/10 hover:text-white',
+                          isActive ? 'bg-white/10 font-semibold text-white [&_svg]:text-gold-500' : 'text-ink-300 hover:bg-white/10 hover:text-white',
                         )
                       }
                     >
@@ -85,7 +84,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
             <p className="truncate text-sm font-semibold text-white">
               {me?.user.full_name || me?.user.email || 'Loading...'}
             </p>
-            <p className="truncate text-xs capitalize text-ink-300">{roleLabel.toLowerCase()}</p>
+            <p className="truncate text-xs text-ink-300">{roleLabel}</p>
           </div>
           <ChevronDown className="h-4 w-4 flex-shrink-0 text-ink-300" />
         </button>

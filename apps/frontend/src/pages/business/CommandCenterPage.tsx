@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { LEAD_STAGES, type AttentionItem, type BusinessMetrics, type Client, type Department, type Project } from '@cloudios/shared';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { Loaded, selectClass, Stat } from '../../components/kit';
 import { Dawn } from '../../components/Dawn';
 import { Card, Label } from '../../components/ui';
 import { useAuth } from '../../hooks/useAuth';
 import { useBusiness, usePeople } from '../../hooks/useBusiness';
+import { homeFor } from '../../lib/navigation';
 import { amount, day, isoDay, money, monthName, words } from '../../lib/format';
 
 const now = new Date();
@@ -17,7 +18,15 @@ const PERIODS = {
   days30: { label: 'Last 30 days', from: isoDay(new Date(now.getTime() - 29 * 86_400_000)) },
 };
 
+/** Everyone lands here after signing in; roles without business records go on
+ * to the first page of their own area. */
 export function CommandCenterPage(): JSX.Element {
+  const { hasPermission } = useAuth();
+  const home = homeFor(hasPermission);
+  return home === '/dashboard' ? <CommandCenter /> : <Navigate to={home} replace />;
+}
+
+function CommandCenter(): JSX.Element {
   const { me, hasPermission } = useAuth();
   const wide = hasPermission('crm.view_all') || hasPermission('finance.view');
   const team = wide || hasPermission('tasks.view_team');
@@ -161,7 +170,7 @@ function Collected({ finance }: { finance: NonNullable<BusinessMetrics['finance'
                   <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: '#655E82' }} />
                   <YAxis tickLine={false} axisLine={false} width={64} tick={{ fontSize: 12, fill: '#655E82' }} tickFormatter={(v: number) => new Intl.NumberFormat(undefined, { notation: 'compact' }).format(v)} />
                   <Tooltip cursor={{ fill: '#F7F6FB' }} formatter={(v) => amount(Number(v), currency)} />
-                  <Bar dataKey="Collected" fill="#6D45D9" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                  <Bar dataKey="Collected" fill="#A50DEB" radius={[4, 4, 0, 0]} maxBarSize={40} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

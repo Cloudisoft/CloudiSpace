@@ -25,10 +25,16 @@ Rights are `<module>.view` (own), `.view_team` (people they manage) and `.view_a
 | --- | --- |
 | Global admin (`SUPER_ADMIN`) | Everything |
 | Admin | Everything except salaries, payroll and giving access to single clients |
-| Manager | The work of their team. No salaries, finance or private documents. |
-| Employee (`AGENT`) | Own work, own HR record |
+| HR | Employees, documents, attendance and leave. No salaries and nothing outside HR |
+| Marketing (`MARKETING`) | Campaigns, contacts, messaging and their results. Nothing else |
+| Manager | The work of their team; assigns tasks and takes them back. No salaries, finance or private documents. |
+| Employee (`AGENT`) | Own work, own HR record; hands over own tasks with a reason |
 
 Nobody can hand out a right they don't have; a database trigger enforces it.
+
+### Tasks changing hands
+
+`assign_task()` is the only way a task moves without the right `tasks.assign`: it takes the person's own task (`tasks.transfer`) and needs a reason. Only roles that can open tasks can receive one. The database writes every status and assignment to `task_events`; nobody can edit that. A task that was taken back stays with whoever took it (`returned_by`) until it is assigned again. `tasks.override` lets the global admin complete a task that waits for a reviewer.
 
 ### Access to a single client
 

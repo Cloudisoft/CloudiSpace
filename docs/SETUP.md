@@ -43,7 +43,8 @@ These switch features on:
 
 1. Sign up. The first account of an organization is its global admin.
 2. Under **User accounts**, invite people. Under **HR**, add them as employees with the same email: the two are linked by themselves.
-3. To let someone work on a client outside their own work, use **Client access** in User accounts, or **Who else has access** on the client.
-4. Set who reports to whom. Managers see the work of the people under them.
-5. Under **Finance > Revenue targets**, set this month's target.
-6. For AI calls, add a phone number and an active voice agent, then use **Call with AI** on a lead.
+3. Under **User accounts**, choose each person's role. HR and Marketing see their own area only.
+4. To let someone work on a client outside their own work, use **Client access** in User accounts, or **Who else has access** on the client.
+5. Set who reports to whom. Managers see the work of the people under them.
+6. Under **Finance > Revenue targets**, set this month's target.
+7. For AI calls, add a phone number and an active voice agent, then use **Call with AI** on a lead.

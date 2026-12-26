@@ -65,6 +65,8 @@ export const PERMISSIONS = [
   { key: 'tasks.view_all', category: 'tasks', description: 'View every task' },
   { key: 'tasks.create', category: 'tasks', description: 'Create tasks' },
   { key: 'tasks.assign', category: 'tasks', description: 'Assign tasks to people and change what was agreed' },
+  { key: 'tasks.transfer', category: 'tasks', description: 'Hand over own tasks to someone else, with a reason' },
+  { key: 'tasks.override', category: 'tasks', description: 'Complete tasks that wait for another reviewer' },
   { key: 'finance.view', category: 'finance', description: 'View invoices, payments, expenses and targets' },
   { key: 'finance.manage', category: 'finance', description: 'Create invoices, payments, expenses and targets' },
   { key: 'cloudi.use', category: 'cloudi', description: 'Ask Cloudi' },

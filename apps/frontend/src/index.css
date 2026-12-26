@@ -35,10 +35,10 @@
     transform: scale(0.97);
   }
   ::selection {
-    background: rgba(242, 169, 59, 0.35);
+    background: rgba(254, 189, 4, 0.4);
   }
   :focus-visible {
-    outline: 2px solid #c97a12;
+    outline: 2px solid #a50deb;
     outline-offset: 2px;
   }
 }
@@ -55,7 +55,7 @@
   }
   /* What shows behind (or instead of) the rendered dawn. */
   .dawn-still {
-    background: radial-gradient(120% 90% at 50% 130%, #f2a93b 0%, #f26b2a 14%, #4b2aa3 38%, #130d2e 66%, #0a0719 100%);
+    background: radial-gradient(120% 90% at 50% 130%, #febd04 0%, #fe4d00 14%, #7a0ab3 38%, #0f0024 66%, #090016 100%);
   }
   /* Main scroll area: momentum scrolling, no scroll chaining into the page,
      stable width (no layout jump when a scrollbar appears), and its own

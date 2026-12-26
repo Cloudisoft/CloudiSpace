@@ -6,13 +6,15 @@ export const words = (value: string): string => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-const ROLES: Record<string, string> = { SUPER_ADMIN: 'Global admin', AGENT: 'Employee' };
+const ROLES: Record<string, string> = { SUPER_ADMIN: 'Global admin', AGENT: 'Employee', HR: 'HR' };
 /** What the built-in roles are for, for whoever hands them out. */
 export const ROLE_NOTES: Record<string, string> = {
-  SUPER_ADMIN: 'Everything, including salaries and giving access to clients.',
+  SUPER_ADMIN: 'Everything, including salaries, giving access to clients and completing any task.',
   ADMIN: 'Everything except salaries, payroll and giving access to single clients.',
-  MANAGER: 'Own work and the work of their team. No salaries or finance.',
-  AGENT: 'Own work and own HR record only.',
+  MANAGER: 'Own work and the work of their team. Assigns tasks and takes them back. No salaries or finance.',
+  AGENT: 'Own work and own HR record only. Can hand over own tasks with a reason.',
+  HR: 'Employees, documents, attendance and leave. No salaries, CRM, tasks, finance or marketing.',
+  MARKETING: 'Campaigns, contact lists, messaging and their results. Nothing else.',
   VIEWER: 'Reads the dialer. No CRM, HR or finance.',
 };
 export const roleName = (name: string): string => ROLES[name] ?? (name === name.toUpperCase() ? words(name.toLowerCase()) : name);

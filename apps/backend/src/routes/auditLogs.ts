@@ -14,6 +14,7 @@ const AUDIT_MODULE_PERMISSION: Record<string, string> = {
   projects: 'projects.view_all',
   project_members: 'projects.view_all',
   tasks: 'tasks.view_all',
+  task_files: 'tasks.view_all',
   employees: 'employees.view_all',
   departments: 'employees.view_all',
   leave_requests: 'employees.view_all',

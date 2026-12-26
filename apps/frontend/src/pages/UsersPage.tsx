@@ -128,7 +128,7 @@ export function UsersPage(): JSX.Element {
                   <Badge tone={u.status === 'active' ? 'success' : 'neutral'}>{u.status}</Badge>
                 </td>
                 <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
-                  {canShare && u.id !== me?.user.id && (
+                  {canShare && u.id !== me?.user.id && roles.find((r) => r.id === u.roles[0]?.id)?.permissions.some((p) => p.startsWith('crm.view')) && (
                     <Button variant="secondary" onClick={() => setAccessOf({
                       id: u.id, name: u.full_name || u.email, seesAll: Boolean(roles.find((r) => r.id === u.roles[0]?.id)?.permissions.includes('crm.view_all')),
                     })}>Client access</Button>

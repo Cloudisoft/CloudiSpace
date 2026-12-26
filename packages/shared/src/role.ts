@@ -4,6 +4,8 @@ export const SYSTEM_ROLES = [
   'MANAGER',
   'AGENT',
   'VIEWER',
+  'HR',
+  'MARKETING',
 ] as const;
 
 export type SystemRoleName = (typeof SYSTEM_ROLES)[number];

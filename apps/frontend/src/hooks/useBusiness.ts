@@ -36,5 +36,6 @@ export function usePeople() {
   const query = useBusiness<Person[]>('/business/people');
   const people = query.data ?? [];
   const nameOf = (id: string | null | undefined) => (id ? people.find((p) => p.id === id)?.full_name ?? 'Former member' : null);
-  return { people, nameOf, options: people.map((p) => ({ value: p.id, label: p.full_name })) };
+  const choicesOf = (list: Person[]) => list.map((p) => ({ value: p.id, label: p.full_name }));
+  return { people, nameOf, options: choicesOf(people), taskOptions: choicesOf(people.filter((p) => p.takes_tasks)) };
 }

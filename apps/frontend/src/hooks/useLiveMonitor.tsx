@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAuth } from './useAuth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   LiveMonitorActiveCall,
@@ -70,7 +71,7 @@ const REALTIME_INVALIDATION_EVENTS = new Set([
  * CDR and Campaigns get the same instant push no matter which page is
  * actually open, not only while Live Monitor itself happens to be mounted.
  */
-function useLiveMonitorConnection(): LiveMonitorState {
+function useLiveMonitorConnection(allowed: boolean): LiveMonitorState {
   const queryClient = useQueryClient();
   const [state, setState] = useState<LiveMonitorState>({
     status: 'connecting',
@@ -85,6 +86,7 @@ function useLiveMonitorConnection(): LiveMonitorState {
   const lastMessageAtRef = useRef(Date.now());
 
   useEffect(() => {
+    if (!allowed) return;
     closedByUsRef.current = false;
 
     // True when the last attempt closed without ever opening - the server
@@ -219,7 +221,7 @@ function useLiveMonitorConnection(): LiveMonitorState {
       closedByUsRef.current = true;
       wsRef.current?.close();
     };
-  }, [queryClient]);
+  }, [queryClient, allowed]);
 
   return state;
 }
@@ -241,7 +243,8 @@ const LiveMonitorContext = createContext<LiveMonitorState | null>(null);
 /** Mounted once, in AppShell.tsx, around every authenticated route - owns
  * the single shared WS connection described above. */
 export function LiveMonitorSocketProvider({ children }: { children: ReactNode }): JSX.Element {
-  const state = useLiveMonitorConnection();
+  // The server refuses everyone else, so there is no point in trying.
+  const state = useLiveMonitorConnection(useAuth().hasPermission('live_monitor.view'));
   return <LiveMonitorContext.Provider value={state}>{children}</LiveMonitorContext.Provider>;
 }
 

@@ -1,25 +1,27 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ListTodo, Plus, Trash2 } from 'lucide-react';
-import { TASK_PRIORITIES, TASK_STATUSES, type Project, type Task, type TaskComment, type TaskStatus } from '@cloudios/shared';
+import { TASK_PRIORITIES, TASK_STATUSES, type Project, type Task, type TaskStatus } from '@cloudios/shared';
 import { choices, Empty, Facts, Loaded, Modal, PageHeader, RecordForm, selectClass, Status, Table, Tabs, useTab, type Field } from '../../components/kit';
 import { Alert, Button, Input } from '../../components/ui';
+import { TaskUpdates } from '../../components/TaskUpdates';
 import { useAuth } from '../../hooks/useAuth';
 import { useBusiness, usePeople, useSave } from '../../hooks/useBusiness';
-import { describeApiError } from '../../lib/apiClient';
-import { dateTime, day, isPast, words } from '../../lib/format';
+import { api, describeApiError } from '../../lib/apiClient';
+import { day, isPast, words } from '../../lib/format';
 
 const taskFields = (people: Field['options'], projects: Field['options'], canAssign: boolean, me: string | undefined, task?: Task): Field[] => [
   { name: 'title', label: 'Task', required: true, value: task?.title },
   { name: 'description', label: 'Description', type: 'textarea', value: task?.description },
-  canAssign
-    ? { name: 'assignee_id', label: 'Assigned to', type: 'select', options: people, none: 'Nobody yet', half: true, value: task?.assignee_id }
-    : { name: 'assignee_id', label: 'Assigned to', type: 'select', options: people?.filter((p) => p.value === me), none: 'Nobody yet', half: true, value: task ? task.assignee_id : me },
+  // An existing task changes hands with "Assign" or "Hand over" instead.
+  ...(task ? [] : [canAssign
+    ? { name: 'assignee_id', label: 'Assigned to', type: 'select' as const, options: people, none: 'Nobody yet', half: true }
+    : { name: 'assignee_id', label: 'Assigned to', type: 'select' as const, options: people?.filter((p) => p.value === me), none: 'Nobody yet', half: true, value: me }]),
   { name: 'project_id', label: 'Project', type: 'select', options: projects, none: 'No project', half: true, value: task?.project_id },
   { name: 'due_on', label: 'Due', type: 'date', half: true, value: task?.due_on },
   { name: 'priority', label: 'Priority', type: 'select', required: true, options: choices(TASK_PRIORITIES), half: true, value: task?.priority ?? 'normal' },
   { name: 'estimate_hours', label: 'Estimated hours', type: 'number', half: true, value: task?.estimate_hours },
-  { name: 'reviewer_id', label: 'Reviewer', type: 'select', options: people, none: 'No review needed', half: true, value: task?.reviewer_id, hint: 'Only the reviewer can then complete it' },
+  { name: 'reviewer_id', label: 'Reviewer', type: 'select', options: people, none: 'No review needed', half: true, value: task?.reviewer_id, hint: 'Only the reviewer or a global admin can then complete it' },
 ];
 
 export function TasksPage(): JSX.Element {
@@ -41,7 +43,7 @@ export function TaskBoard({ title, projectId, canAdd = true }: { title: string; 
   const wide = hasPermission('tasks.view_all') || hasPermission('tasks.view_team');
   const [who, setWho] = useState('');
   const [adding, setAdding] = useState(false);
-  const { options, nameOf } = usePeople();
+  const { options, taskOptions, nameOf } = usePeople();
   const save = useSave();
   const [error, setError] = useState<string | null>(null);
   const [blocking, setBlocking] = useState<Task | null>(null);
@@ -117,7 +119,7 @@ export function TaskBoard({ title, projectId, canAdd = true }: { title: string; 
       </Loaded>
       {adding && (
         <Modal title="New task" onClose={() => setAdding(false)}>
-          <RecordForm submit="Create task" onCancel={() => setAdding(false)} fields={taskFields(options, addable, hasPermission('tasks.assign'), userId).map((f) => (f.name === 'project_id' && projectId ? { ...f, value: projectId } : f))}
+          <RecordForm submit="Create task" onCancel={() => setAdding(false)} fields={taskFields(taskOptions, addable, hasPermission('tasks.assign'), userId).map((f) => (f.name === 'project_id' && projectId ? { ...f, value: projectId } : f))}
             onSubmit={async (body) => { await save.mutateAsync({ path: '/business/tasks', body }); setAdding(false); }} />
         </Modal>
       )}
@@ -134,13 +136,13 @@ export function TaskBoard({ title, projectId, canAdd = true }: { title: string; 
 
 function TaskDialog({ id, onClose, projects }: { id: string; onClose: () => void; projects: { value: string; label: string }[] }): JSX.Element {
   const { hasPermission, me } = useAuth();
-  const { options, nameOf } = usePeople();
+  const { taskOptions, nameOf } = usePeople();
   const task = useBusiness<Task>(`/business/tasks/${id}`);
-  const comments = useBusiness<TaskComment[]>('/business/task-comments', { task_id: id });
   const links = useBusiness<{ id: string; depends_on_id: string }[]>('/business/task-dependencies', { task_id: id });
   const siblings = useBusiness<Task[]>('/business/tasks', { project_id: task.data?.project_id, page_size: 500 }, Boolean(task.data));
   const save = useSave();
   const [editing, setEditing] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [item, setItem] = useState('');
   const [error, setError] = useState<string | null>(null);
   const patch = (body: unknown) => save.mutateAsync({ method: 'patch', path: `/business/tasks/${id}`, body });
@@ -153,14 +155,24 @@ function TaskDialog({ id, onClose, projects }: { id: string; onClose: () => void
   return (
     <Modal title="Task" onClose={onClose} wide>
       <Loaded query={task}>
-        {(t) => editing ? (
-          <RecordForm submit="Save" onCancel={() => setEditing(false)} fields={taskFields(options, projects, canAssign, me?.user.id, t)} onSubmit={async (body) => { await patch(body); setEditing(false); }} />
+        {(t) => moving ? (
+          <RecordForm submit={canAssign ? 'Save' : 'Hand over'} onCancel={() => setMoving(false)} fields={[
+            { name: 'person_id', label: canAssign ? `Assign "${t.title}" to` : `Hand over "${t.title}" to`, type: 'select', required: !canAssign, options: taskOptions.filter((o) => canAssign || o.value !== t.assignee_id), none: canAssign ? 'Nobody, back to the backlog' : 'Choose a person', value: canAssign ? t.assignee_id : undefined },
+            { name: 'reason', label: 'Reason', type: 'textarea', required: !canAssign, hint: 'Everyone on this task can read it' },
+          ]} onSubmit={async (body) => {
+            await save.mutateAsync({ path: `/business/tasks/${id}/assign`, body });
+            // It can be out of sight now that someone else has it.
+            if (await api.get(`/business/tasks/${id}`).catch(() => null)) setMoving(false); else onClose();
+          }} />
+        ) : editing ? (
+          <RecordForm submit="Save" onCancel={() => setEditing(false)} fields={taskFields(taskOptions, projects, canAssign, me?.user.id, t)} onSubmit={async (body) => { await patch(body); setEditing(false); }} />
         ) : (
           <div className="space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><h3 className="text-lg font-semibold">{t.title}</h3><div className="mt-1 flex gap-2"><Status value={t.status} /><Status value={t.priority} /></div></div>
               <div className="flex gap-2">
                 {t.may_edit && t.status !== 'completed' && <Button onClick={() => act(patch({ status: 'completed' }))} disabled={save.isPending}>Complete</Button>}
+                {t.may_edit && t.status !== 'completed' && (canAssign || (hasPermission('tasks.transfer') && t.assignee_id === me?.user.id)) && <Button variant="secondary" onClick={() => setMoving(true)}>{canAssign ? (t.assignee_id ? 'Reassign' : 'Assign') : 'Hand over'}</Button>}
                 {t.may_edit && (canAssign || t.created_by === me?.user.id) && <Button variant="secondary" onClick={() => setEditing(true)}>Edit</Button>}
                 {canAssign && t.may_edit && <Button variant="ghost" aria-label="Delete task" onClick={() => window.confirm(`Delete "${t.title}" for good?`) && act(save.mutateAsync({ method: 'delete', path: `/business/tasks/${id}` }).then(onClose))}><Trash2 className="h-4 w-4" /></Button>}
               </div>
@@ -170,6 +182,7 @@ function TaskDialog({ id, onClose, projects }: { id: string; onClose: () => void
               ['Assigned to', nameOf(t.assignee_id)], ['Reviewer', nameOf(t.reviewer_id)], ['Due', day(t.due_on)], ['Project', projects.find((p) => p.value === t.project_id)?.label],
               ['Description', t.description], ...(t.blocked_reason ? [['Blocked by', t.blocked_reason] as [string, string]] : []),
             ]} />
+            <TaskUpdates task={t} canAssign={canAssign} nameOf={nameOf} />
             <section>
               <h4 className="mb-2 text-sm font-semibold">Checklist</h4>
               <ul className="space-y-1.5">
@@ -206,13 +219,6 @@ function TaskDialog({ id, onClose, projects }: { id: string; onClose: () => void
                 { name: 'actual_hours', label: 'Hours spent', type: 'number', required: true, half: true, value: t.actual_hours, hint: t.estimate_hours !== null ? `Estimated: ${t.estimate_hours}` : undefined },
                 { name: 'evidence', label: 'Result or link', half: true, value: t.evidence },
               ]} onSubmit={patch} />}
-            </section>
-            <section>
-              <h4 className="mb-2 text-sm font-semibold">Comments</h4>
-              <ul className="mb-4 space-y-3">
-                {comments.data?.map((c) => <li key={c.id} className="text-sm"><p className="whitespace-pre-wrap break-words">{c.body}</p><p className="text-xs text-ink-500">{nameOf(c.created_by)} · {dateTime(c.created_at)}</p></li>)}
-              </ul>
-              {t.may_comment && <RecordForm key={comments.data?.length} submit="Comment" fields={[{ name: 'body', label: 'New comment', type: 'textarea', required: true }]} onSubmit={(body) => save.mutateAsync({ path: '/business/task-comments', body: { ...body, task_id: id } })} />}
             </section>
           </div>
         )}
