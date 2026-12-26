@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import { rateLimitKey } from './middleware/auth.js';
 import rateLimit from '@fastify/rate-limit';
 import multipart from '@fastify/multipart';
 import websocket from '@fastify/websocket';
@@ -73,6 +74,8 @@ import { smsCampaignRoutes } from './routes/smsCampaigns.js';
 import { emailCampaignRoutes } from './routes/emailCampaigns.js';
 import { emailSuppressionRoutes } from './routes/emailSuppressions.js';
 import { adminHealthRoutes } from './routes/admin.js';
+import { businessRoutes } from './routes/business.js';
+import { cloudiRoutes } from './routes/cloudi.js';
 import { SmsProviderError, SmsProviderNotConfiguredError } from './lib/sms/types.js';
 import { SmtpNotConfiguredError, SmtpSendError } from './services/smtpProvider.js';
 import { startSmsDispatcher } from './services/smsDispatcher.js';
@@ -109,6 +112,7 @@ export function buildApp() {
       },
     },
     genReqId: () => randomUUID(),
+    trustProxy: (_address: string, hop: number) => hop < env.TRUSTED_PROXY_HOPS,
   });
 
   // Support more than one real frontend origin (e.g. a Railway-generated
@@ -139,7 +143,8 @@ export function buildApp() {
 
   app.register(rateLimit, {
     global: true,
-    max: 300,
+    max: (_req, key) => (key.startsWith('user:') ? 600 : 300),
+    keyGenerator: rateLimitKey,
     timeWindow: '1 minute',
   });
 
@@ -218,6 +223,10 @@ export function buildApp() {
       api.register(emailSuppressionRoutes, { prefix: '/email-suppressions' });
       // Phase 15: the system health page (spec section 90).
       api.register(adminHealthRoutes, { prefix: '/admin' });
+      // CRM, HR, projects, tasks and finance.
+      api.register(businessRoutes, { prefix: '/business' });
+      // CloudiSpace: agents, runs, approvals.
+      api.register(cloudiRoutes, { prefix: '/cloudi' });
     },
     { prefix: '/api/v1' },
   );

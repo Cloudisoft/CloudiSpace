@@ -24,7 +24,8 @@ create schema auth;
 grant usage on schema auth to anon, authenticated, service_role;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text);
 create function auth.uid() returns uuid language sql stable as
-  $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  $$ select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
+       nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
 SQL
   # One transaction per file, as Supabase applies them.
   for file in supabase/migrations/*.sql; do echo 'begin;'; cat "$file"; echo; echo 'commit;'; done

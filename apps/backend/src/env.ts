@@ -10,6 +10,10 @@ const envSchema = z.object({
   // password-reset/invite emails). Each entry is validated as a real URL;
   // an invalid entry is dropped rather than crashing startup, since a
   // misconfigured extra origin should degrade CORS, not take the API down.
+  /** How many proxies stand in front of the server (1 behind a single load
+   * balancer). They pass on the visitor's address, which rate limits and the
+   * audit log use. 0 trusts nobody, since anyone can send that header. */
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   ADDITIONAL_ALLOWED_ORIGINS: z.string().optional(),
   // This backend's own public base URL (e.g. https://backend-x.up.railway.app),
   // used to build the callback URL registered with orchestration providers

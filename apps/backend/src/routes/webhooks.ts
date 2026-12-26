@@ -54,7 +54,7 @@ function isDuplicateFinal(key: string): boolean {
  *
  * Both POST /webhooks/vapi and POST /webhooks/pipecat are UNAUTHENTICATED
  * (no `authenticate` preHandler) - by definition the caller is the
- * external engine, not a signed-in CloudiOS user. Trust instead
+ * external engine, not a signed-in CloudiSpace user. Trust instead
  * comes from:
  *   1. Idempotency: every delivery is first inserted into webhook_events
  *      with UNIQUE (provider, event_id). A duplicate delivery hits that

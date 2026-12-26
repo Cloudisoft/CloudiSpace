@@ -1,4 +1,4 @@
--- CloudiSpace: AI agents that work with the business data of CloudiOS.
+-- CloudiSpace: AI agents that work with the business data of CloudiSpace.
 --
 -- Agents never have access of their own. Every tool runs with the database
 -- access of the person who asked. The tables that record what happened

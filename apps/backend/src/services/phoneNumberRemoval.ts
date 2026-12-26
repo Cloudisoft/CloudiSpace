@@ -1,5 +1,5 @@
 /**
- * Removes phone numbers from CloudiOS (never releases them at the
+ * Removes phone numbers from CloudiSpace (never releases them at the
  * carrier). Call history keeps each number as text and campaign links are
  * cleared by the database (migration 73). Each number is also unregistered
  * from Vapi, best effort: a number Vapi no longer knows is fine.

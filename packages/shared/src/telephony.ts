@@ -29,7 +29,7 @@ export interface TelephonyProviderSummary {
   masked_credential: string | null;
   last_synced_at: string | null;
   last_error: string | null;
-  /** Phone numbers from this provider currently in CloudiOS. */
+  /** Phone numbers from this provider currently in CloudiSpace. */
   number_count?: number;
 }
 

@@ -49,6 +49,16 @@ async function verifyToken(token: string): Promise<string | null> {
   return data.user.id;
 }
 
+/** Whose rate limit a request counts towards: the signed-in person's, or the
+ * address it came from. Colleagues in one office share an address, so by
+ * address alone they would lock each other out. Only a token that was
+ * already verified counts, so a made-up one can't escape the limit. */
+export function rateLimitKey(req: FastifyRequest): string {
+  const token = req.headers.authorization?.replace(/^Bearer /, '').trim();
+  const cached = token ? verifiedTokens.get(createHash('sha256').update(token).digest('hex')) : undefined;
+  return cached && cached.expiresAt > Date.now() ? `user:${cached.userId}` : `ip:${req.ip}`;
+}
+
 /** Sign-out: this token must stop working immediately. */
 export function forgetVerifiedToken(token: string): void {
   verifiedTokens.delete(createHash('sha256').update(token).digest('hex'));
@@ -96,6 +106,17 @@ export function requirePermission(permissionKey: string) {
     }
     if (!req.user.permissions.includes(permissionKey)) {
       throw new ForbiddenError(`You need the "${permissionKey}" permission to do that.`);
+    }
+  };
+}
+
+/** Like requirePermission, but one of several is enough. An empty list lets
+ * every signed-in member through. */
+export function requireAnyPermission(keys: string[]) {
+  return async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
+    if (!req.user) throw new UnauthorizedError();
+    if (keys.length > 0 && !keys.some((key) => req.user!.permissions.includes(key))) {
+      throw new ForbiddenError(`You need the "${keys[0]}" permission to do that.`);
     }
   };
 }

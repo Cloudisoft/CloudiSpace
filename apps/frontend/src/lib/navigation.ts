@@ -1,5 +1,13 @@
 import {
   LayoutDashboard,
+  Building2,
+  Contact,
+  FolderKanban,
+  Handshake,
+  ListTodo,
+  Sparkles,
+  UserRound,
+  Wallet,
   Megaphone,
   Settings2,
   PhoneCall,
@@ -26,31 +34,72 @@ export interface NavItem {
   label: string;
   path: string;
   icon: LucideIcon;
-  /** True once a module has a real page wired up (name kept from Phase 1
-   * for git-history continuity - it now also covers later phases, e.g.
-   * Phase 3's AI Agents). Everything still false routes to an honest
-   * "scheduled for a later phase" placeholder. */
-  builtInPhase1: boolean;
+  /** Shown to people with any one of these. The server decides on every
+   * request; this only keeps the menu free of pages that would be empty. */
+  permissions?: string[];
+}
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
 }
 
-export const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, builtInPhase1: true },
-  { id: 'campaigns', label: 'Campaigns', path: '/campaigns', icon: Megaphone, builtInPhase1: true },
-  { id: 'dialing-settings', label: 'Dialing Settings', path: '/dialing-settings', icon: Settings2, builtInPhase1: true },
-  { id: 'callbacks', label: 'Callbacks', path: '/callbacks', icon: PhoneCall, builtInPhase1: true },
-  { id: 'live-monitor', label: 'Live Monitor', path: '/live-monitor', icon: Headphones, builtInPhase1: true },
-  { id: 'leads', label: 'Leads', path: '/leads', icon: UserPlus, builtInPhase1: true },
-  { id: 'lead-lists', label: 'Lead Lists', path: '/lead-lists', icon: ListChecks, builtInPhase1: true },
-  { id: 'dispositions', label: 'Dispositions', path: '/dispositions', icon: Tag, builtInPhase1: true },
-  { id: 'cdr', label: 'CDR', path: '/cdr', icon: FileText, builtInPhase1: true },
-  { id: 'analytics', label: 'Analytics', path: '/analytics', icon: BarChart3, builtInPhase1: true },
-  { id: 'ai-agents', label: 'AI Agents', path: '/ai-agents', icon: Bot, builtInPhase1: true },
-  { id: 'voices', label: 'Voices', path: '/voices', icon: Mic, builtInPhase1: true },
-  { id: 'dids', label: 'DIDs', path: '/dids', icon: Phone, builtInPhase1: true },
-  { id: 'inbound-routes', label: 'Inbound Routes', path: '/inbound-routes', icon: Route, builtInPhase1: true },
-  { id: 'queues', label: 'Queues', path: '/queues', icon: ListOrdered, builtInPhase1: true },
-  { id: 'users', label: 'Users', path: '/users', icon: Users, builtInPhase1: true },
-  { id: 'apply-emails', label: 'Apply Emails', path: '/apply-emails', icon: MailCheck, builtInPhase1: true },
-  { id: 'messaging', label: 'Messaging', path: '/messaging', icon: MessageSquare, builtInPhase1: true },
-  { id: 'settings', label: 'Settings', path: '/settings', icon: Settings, builtInPhase1: true },
+const scoped = (module: string) => [`${module}.view`, `${module}.view_team`, `${module}.view_all`];
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Business',
+    items: [
+      { id: 'dashboard', label: 'Command center', path: '/dashboard', icon: LayoutDashboard },
+      { id: 'crm', label: 'CRM', path: '/crm', icon: Handshake, permissions: scoped('crm') },
+      { id: 'clients', label: 'Clients', path: '/clients', icon: Building2, permissions: [...scoped('crm'), 'finance.view'] },
+      { id: 'projects', label: 'Projects', path: '/projects', icon: FolderKanban, permissions: scoped('projects') },
+      { id: 'tasks', label: 'Tasks', path: '/tasks', icon: ListTodo, permissions: scoped('tasks') },
+      { id: 'finance', label: 'Finance', path: '/finance', icon: Wallet, permissions: ['finance.view'] },
+    ],
+  },
+  {
+    label: 'People',
+    items: [
+      { id: 'my-hr', label: 'My HR', path: '/me', icon: UserRound },
+      { id: 'people', label: 'HR', path: '/people', icon: Contact, permissions: ['employees.view_team', 'employees.view_all'] },
+      { id: 'users', label: 'User accounts', path: '/users', icon: Users, permissions: ['users.manage'] },
+    ],
+  },
+  {
+    label: 'AI',
+    items: [
+      { id: 'cloudi', label: 'Cloudi', path: '/cloudi', icon: Sparkles, permissions: ['cloudi.use'] },
+      { id: 'cloudispace', label: 'AI agents', path: '/cloudispace', icon: Bot, permissions: ['cloudi.use'] },
+    ],
+  },
+  {
+    label: 'AI dialer',
+    items: [
+      { id: 'dialer', label: 'Overview', path: '/dialer', icon: BarChart3, permissions: ['analytics.view'] },
+      { id: 'campaigns', label: 'Campaigns', path: '/campaigns', icon: Megaphone, permissions: ['campaigns.view'] },
+      { id: 'live-monitor', label: 'Live Monitor', path: '/live-monitor', icon: Headphones, permissions: ['live_monitor.view'] },
+      { id: 'callbacks', label: 'Callbacks', path: '/callbacks', icon: PhoneCall, permissions: ['campaigns.view'] },
+      { id: 'leads', label: 'Contacts', path: '/leads', icon: UserPlus, permissions: ['leads.view'] },
+      { id: 'lead-lists', label: 'Contact lists', path: '/lead-lists', icon: ListChecks, permissions: ['leads.view'] },
+      { id: 'cdr', label: 'Call records', path: '/cdr', icon: FileText, permissions: ['cdr.view'] },
+      { id: 'analytics', label: 'Analytics', path: '/analytics', icon: BarChart3, permissions: ['analytics.view'] },
+      { id: 'ai-agents', label: 'Voice agents', path: '/ai-agents', icon: Bot, permissions: ['agents.manage'] },
+      { id: 'voices', label: 'Voices', path: '/voices', icon: Mic, permissions: ['voices.manage'] },
+      { id: 'dids', label: 'Phone numbers', path: '/dids', icon: Phone, permissions: ['numbers.manage'] },
+      { id: 'inbound-routes', label: 'Inbound routes', path: '/inbound-routes', icon: Route, permissions: ['campaigns.view'] },
+      { id: 'queues', label: 'Queues', path: '/queues', icon: ListOrdered, permissions: ['campaigns.view'] },
+      { id: 'dispositions', label: 'Dispositions', path: '/dispositions', icon: Tag, permissions: ['campaigns.view'] },
+      { id: 'dialing-settings', label: 'Dialing settings', path: '/dialing-settings', icon: Settings2, permissions: ['campaigns.edit'] },
+      { id: 'messaging', label: 'Messaging', path: '/messaging', icon: MessageSquare, permissions: ['messaging.manage'] },
+      { id: 'apply-emails', label: 'Apply emails', path: '/apply-emails', icon: MailCheck, permissions: ['leads.view'] },
+    ],
+  },
+  { label: '', items: [{ id: 'settings', label: 'Settings', path: '/settings', icon: Settings }] },
 ];
+
+/** What the page at this address needs, if it needs anything. */
+export const permissionsFor = (pathname: string): string[] | undefined => {
+  // One's own record is linked to from elsewhere as /people/:id.
+  if (pathname.startsWith('/people/')) return undefined;
+  return NAV_GROUPS.flatMap((g) => g.items).find((i) => pathname === i.path || pathname.startsWith(`${i.path}/`))?.permissions;
+};

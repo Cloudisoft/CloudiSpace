@@ -132,14 +132,14 @@ export async function sendTestEmail(settings: SmtpSettingsRow, recipient: string
     settings,
     {
       to: recipient,
-      subject: 'CloudiOS test email',
+      subject: 'CloudiSpace test email',
       html: renderBrandedEmail({
-        title: 'CloudiOS test email',
+        title: 'CloudiSpace test email',
         bodyHtml:
-          '<p style="margin:0 0 16px 0;">This is a test email from CloudiOS to confirm your email settings are working.</p>' +
+          '<p style="margin:0 0 16px 0;">This is a test email from CloudiSpace to confirm your email settings are working.</p>' +
           '<p style="margin:0;">If you can read this, your email campaigns and follow-up emails will go out with this same header and footer.</p>',
       }),
-      text: `This is a test email from CloudiOS to confirm your email settings are working.\n\n${brandedTextFooter()}`,
+      text: `This is a test email from CloudiSpace to confirm your email settings are working.\n\n${brandedTextFooter()}`,
     },
     encryptionKey,
   );

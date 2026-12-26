@@ -168,7 +168,7 @@ export async function phoneNumberProviderRoutes(app: FastifyInstance): Promise<v
   // DELETE /api/v1/phone-number-providers/:key/credentials?remove_numbers=true
   // Disconnects the account: deletes its stored credentials. With
   // remove_numbers=true (the UI's default) its numbers are removed from
-  // CloudiOS and Vapi too - otherwise Vapi could still dial with them.
+  // CloudiSpace and Vapi too - otherwise Vapi could still dial with them.
   // Never releases anything at the carrier.
   app.delete('/:key/credentials', async (req) => {
     const { key } = req.params as { key: string };

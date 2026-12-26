@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from '../lib/supabase.js';
 import { ok, paginationMeta } from '../lib/response.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../lib/errors.js';
 import { inviteUserSchema, listUsersQuerySchema, updateUserSchema } from '../schemas/users.js';
-import { invalidateUserContext } from '../lib/permissions.js';
+import { assertCanGrantRole, invalidateUserContext } from '../lib/permissions.js';
 import { uuidSchema } from '../schemas/common.js';
 import { writeAuditLog } from '../lib/audit.js';
 import { getEmailService } from '../lib/email.js';
@@ -92,6 +92,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
     if (!role || (!role.is_system_role && role.organization_id !== orgId)) {
       throw new ValidationError('That role does not exist for your organization.');
     }
+    await assertCanGrantRole(req.user!, body.role_id);
 
     const { data: existingUser } = await supabase
       .from('users')
@@ -264,6 +265,10 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       if (!role || (!role.is_system_role && role.organization_id !== orgId)) {
         throw new ValidationError('That role does not exist for your organization.');
       }
+      await assertCanGrantRole(req.user!, body.role_id);
+      // Nor take over someone who can do more than the caller.
+      const { data: held } = await supabase.from('user_roles').select('role_id').eq('user_id', id).eq('organization_id', orgId);
+      for (const row of held ?? []) await assertCanGrantRole(req.user!, row.role_id);
 
       const { data: previousRoles } = await supabase
         .from('user_roles')

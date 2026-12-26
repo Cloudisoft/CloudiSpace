@@ -4,6 +4,26 @@ import { getSupabaseAdmin } from '../lib/supabase.js';
 import { ok, paginationMeta } from '../lib/response.js';
 import { listAuditLogsQuerySchema } from '../schemas/audit.js';
 
+const AUDIT_MODULE_PERMISSION: Record<string, string> = {
+  invoices: 'finance.view',
+  payments: 'finance.view',
+  expenses: 'finance.view',
+  revenue_targets: 'finance.view',
+  crm_leads: 'crm.view_all',
+  clients: 'crm.view_all',
+  projects: 'projects.view_all',
+  project_members: 'projects.view_all',
+  tasks: 'tasks.view_all',
+  employees: 'employees.view_all',
+  departments: 'employees.view_all',
+  leave_requests: 'employees.view_all',
+  attendance: 'employees.view_all',
+  leave_allowances: 'employees.view_all',
+  employee_compensation: 'compensation.view',
+  payroll_runs: 'compensation.view',
+  employee_documents: 'documents.view',
+};
+
 export async function auditLogRoutes(app: FastifyInstance): Promise<void> {
   app.get(
     '/',
@@ -19,6 +39,13 @@ export async function auditLogRoutes(app: FastifyInstance): Promise<void> {
           count: 'exact',
         })
         .eq('organization_id', orgId);
+
+      // Reading the log must not reveal records of modules the caller can't
+      // see in full (same rule as the audit_logs_module database policy).
+      const hidden = Object.entries(AUDIT_MODULE_PERMISSION)
+        .filter(([, key]) => !req.user!.permissions.includes(key))
+        .map(([entity]) => entity);
+      if (hidden.length > 0) builder = builder.not('entity_type', 'in', `(${hidden.join(',')})`);
 
       if (query.user_id) builder = builder.eq('user_id', query.user_id);
       if (query.action) builder = builder.eq('action', query.action);

@@ -1,5 +1,5 @@
 /**
- * Shared CloudiOS email layout: navy logo header and a footer with
+ * Shared CloudiSpace email layout: navy logo header and a footer with
  * the company's contact details, used by every email the backend sends
  * (apply-link follow-ups, email campaigns, the SMTP test email).
  *
@@ -23,7 +23,7 @@ export interface EmailBrand {
 export function emailBrand(): EmailBrand {
   const env = process.env;
   return {
-    companyName: env.EMAIL_COMPANY_NAME || 'CloudiOS',
+    companyName: env.EMAIL_COMPANY_NAME || 'CloudiSpace',
     tagline: env.EMAIL_COMPANY_TAGLINE || '',
     websiteUrl: env.EMAIL_WEBSITE_URL || env.APPLY_EMAIL_WEBSITE_URL || 'https://www.cloudisoft.com',
     // PNG or JPEG (email clients don't show SVG/WebP). Empty = the company

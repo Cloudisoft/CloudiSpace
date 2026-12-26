@@ -1,5 +1,5 @@
 /**
- * Standard API response envelope used by every CloudiOS backend endpoint.
+ * Standard API response envelope used by every CloudiSpace backend endpoint.
  * See master spec section 78.
  */
 export interface ApiResponse<T = unknown> {

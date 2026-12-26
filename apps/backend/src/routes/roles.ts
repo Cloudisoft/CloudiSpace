@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from '../lib/supabase.js';
 import { ok } from '../lib/response.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../lib/errors.js';
 import { createRoleSchema, roleIdParamSchema, updateRoleSchema } from '../schemas/roles.js';
-import { invalidateAllUserContexts } from '../lib/permissions.js';
+import { assertCanGrant, invalidateAllUserContexts } from '../lib/permissions.js';
 import { writeAuditLog } from '../lib/audit.js';
 import { AUDIT_ACTIONS } from '@cloudios/shared';
 
@@ -74,6 +74,7 @@ export async function roleRoutes(app: FastifyInstance): Promise<void> {
   // ---------------------------------------------------------------
   app.post('/', async (req, reply) => {
     const body = createRoleSchema.parse(req.body);
+    assertCanGrant(req.user!, body.permission_keys);
     const supabase = getSupabaseAdmin();
     const orgId = req.user!.organizationId;
 
@@ -125,6 +126,7 @@ export async function roleRoutes(app: FastifyInstance): Promise<void> {
   app.patch('/:id', async (req) => {
     const { id } = roleIdParamSchema.parse(req.params);
     const body = updateRoleSchema.parse(req.body);
+    if (body.permission_keys) assertCanGrant(req.user!, body.permission_keys);
     const supabase = getSupabaseAdmin();
     const orgId = req.user!.organizationId;
 

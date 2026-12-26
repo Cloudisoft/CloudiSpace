@@ -103,7 +103,7 @@ describe('sendApplyLinkEmailForCall', () => {
     expect(outcome).toBe('sent');
     expect(sendMail).toHaveBeenCalledTimes(1);
     const mail = sendMail.mock.calls[0][0];
-    expect(mail.from).toBe('"CloudiOS" <contact@example.com>');
+    expect(mail.from).toBe('"CloudiSpace" <contact@example.com>');
     expect(mail.to).toBe('sam@example.com');
     expect(mail.html).toContain('https://example.com/apply');
     expect(tables.apply_link_emails[0].status).toBe('sent');

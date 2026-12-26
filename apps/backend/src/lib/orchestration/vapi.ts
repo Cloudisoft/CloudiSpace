@@ -675,7 +675,7 @@ export class VapiProvider implements CallOrchestrationProvider {
   }
 
   /** Removes a number from Vapi (DELETE /phone-number/{id}) when it is
-   * removed from CloudiOS, so it isn't left registered there. */
+   * removed from CloudiSpace, so it isn't left registered there. */
   async deletePhoneNumber(vapiPhoneNumberId: string): Promise<void> {
     await this.request('DELETE', `/phone-number/${encodeURIComponent(vapiPhoneNumberId)}`);
   }
@@ -739,7 +739,7 @@ export class VapiProvider implements CallOrchestrationProvider {
       return { vapiPhoneNumberId: created.id };
     } catch (err) {
       // A previous sync may have created this exact number in Vapi even
-      // though CloudiOS did not persist the returned ID. Treat
+      // though CloudiSpace did not persist the returned ID. Treat
       // Vapi's explicit duplicate-number response as an idempotent retry,
       // but only reuse the ID after verifying the number via Vapi GET.
       if (!(err instanceof OrchestrationProviderError)) throw err;

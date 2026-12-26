@@ -1,7 +1,7 @@
 import 'dotenv/config';
 
 /**
- * CloudiOS worker - Phase 1 placeholder.
+ * CloudiSpace worker - Phase 1 placeholder.
  *
  * This package exists now purely so the Railway service wiring
  * (apps/worker as its own deployable service, its own env vars, its own
@@ -18,7 +18,7 @@ import 'dotenv/config';
 function main(): void {
   // eslint-disable-next-line no-console
   console.log(
-    '[worker] CloudiOS worker placeholder started. No job queues exist yet in Phase 1 ' +
+    '[worker] CloudiSpace worker placeholder started. No job queues exist yet in Phase 1 ' +
       '(queues/Redis land in a later phase) - nothing to process. Exiting.',
   );
 }

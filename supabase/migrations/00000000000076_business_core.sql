@@ -1,4 +1,4 @@
--- CloudiOS business core: people, CRM, projects, tasks and finance.
+-- CloudiSpace business core: people, CRM, projects, tasks and finance.
 --
 -- Unlike the dialer tables, the API reads and writes these as the signed-in
 -- user (lib/userDb.ts), so the policies and triggers below ARE the
@@ -398,10 +398,17 @@ returns boolean language sql stable security definer set search_path = public as
     or exists (select 1 from projects p where p.id = project and p.manager_id = auth.uid()));
 $$;
 
+-- Whoever has a task in a project can see the project, not its other tasks.
+create or replace function public.current_user_has_task_in(project uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select current_user_has_permission('projects.view')
+    and exists (select 1 from tasks t where t.project_id = project and auth.uid() in (t.assignee_id, t.reviewer_id));
+$$;
+
 -- Users granted access by policies need to run these; nobody else does.
-revoke execute on function public.current_user_manages(uuid), public.current_user_sees(text, uuid[]), public.current_user_in_project(uuid) from public, anon;
+revoke execute on function public.current_user_manages(uuid), public.current_user_sees(text, uuid[]), public.current_user_in_project(uuid), public.current_user_has_task_in(uuid) from public, anon;
 grant execute on function public.current_user_manages(uuid), public.current_user_sees(text, uuid[]), public.current_user_in_project(uuid),
-  public.current_user_organization_id(), public.current_user_has_permission(text) to authenticated;
+  public.current_user_has_task_in(uuid), public.current_user_organization_id(), public.current_user_has_permission(text) to authenticated;
 
 do $$
 declare
@@ -472,7 +479,7 @@ create policy add on public.crm_activities for insert to authenticated with chec
   and exists (select 1 from public.crm_leads l where l.id = lead_id));
 
 create policy read on public.projects for select to authenticated using (
-  public.current_user_sees('projects', manager_id, created_by) or public.current_user_in_project(id));
+  public.current_user_sees('projects', manager_id, created_by) or public.current_user_in_project(id) or public.current_user_has_task_in(id));
 create policy add on public.projects for insert to authenticated with check ((select public.current_user_has_permission('projects.manage')));
 create policy edit on public.projects for update to authenticated
   using ((select public.current_user_has_permission('projects.manage')) and public.current_user_sees('projects', manager_id, created_by));
@@ -558,8 +565,22 @@ begin
   ) then
     perform reject('This would make the person their own manager.');
   end if;
+  -- A person and their login belong together when the email is the same.
+  if new.user_id is null and tg_op = 'INSERT' then
+    select u.id into new.user_id from users u
+    where u.organization_id = new.organization_id and lower(u.email::text) = lower(new.work_email::text)
+      and not exists (select 1 from employees e where e.user_id = u.id);
+  end if;
   return new;
 end $$;
+
+create or replace function public.link_employee_on_signup() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update employees set user_id = new.id
+  where organization_id = new.organization_id and user_id is null and lower(work_email::text) = lower(new.email::text);
+  return null;
+end $$;
+create trigger link_employee after insert on public.users for each row execute function public.link_employee_on_signup();
 
 create or replace function public.leave_rules() returns trigger language plpgsql security definer set search_path = public as $$
 declare

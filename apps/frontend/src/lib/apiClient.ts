@@ -24,7 +24,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   } = await supabase.auth.getSession();
 
   const headers = new Headers(init.headers);
-  if (init.body !== undefined) {
+  // A form sets its own content type, with the boundary in it.
+  if (init.body !== undefined && !(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
   if (session?.access_token) {
@@ -127,6 +128,11 @@ export const api = {
   getBlob: (path: string) => requestBlob(path),
   post: <T>(path: string, payload?: unknown) =>
     request<T>(path, { method: 'POST', body: payload !== undefined ? JSON.stringify(payload) : undefined }),
+  upload: <T>(path: string, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return request<T>(path, { method: 'POST', body });
+  },
   patch: <T>(path: string, payload?: unknown) =>
     request<T>(path, { method: 'PATCH', body: payload !== undefined ? JSON.stringify(payload) : undefined }),
   put: <T>(path: string, payload?: unknown) =>

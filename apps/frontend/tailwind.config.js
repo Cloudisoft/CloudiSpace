@@ -1,5 +1,5 @@
 /** @type {import('tailwindcss').Config} */
-// CloudiOS brand: near-black and deep purple surfaces, orange-to-gold accents.
+// CloudiSpace brand: near-black and deep purple surfaces, orange-to-gold accents.
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
@@ -47,6 +47,7 @@ export default {
       },
       fontFamily: {
         sans: [
+          'Mona Sans Variable',
           'Inter',
           'ui-sans-serif',
           'system-ui',

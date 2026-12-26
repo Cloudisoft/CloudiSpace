@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from './supabase.js';
+import { ForbiddenError } from './errors.js';
 import type { RoleSummary } from '@cloudios/shared';
 
 export interface UserContext {
@@ -121,4 +122,20 @@ async function loadUserContextUncached(authUserId: string): Promise<UserContext 
 
 export function hasPermission(ctx: UserContext, permissionKey: string): boolean {
   return ctx.permissions.includes(permissionKey);
+}
+
+/** Nobody can hand out a permission they don't hold themselves - otherwise
+ * an administrator without salary access could simply create a role that
+ * has it (or make themselves SUPER_ADMIN). */
+export function assertCanGrant(user: UserContext, keys: string[]): void {
+  const missing = keys.filter((key) => !user.permissions.includes(key));
+  if (missing.length > 0) {
+    throw new ForbiddenError(`You can't give someone permissions you don't have: ${missing.join(', ')}.`);
+  }
+}
+
+export async function assertCanGrantRole(user: UserContext, roleId: string): Promise<void> {
+  const { data, error } = await getSupabaseAdmin().from('role_permissions').select('permissions(key)').eq('role_id', roleId);
+  if (error) throw error;
+  assertCanGrant(user, (data ?? []).map((row) => (row as unknown as { permissions: { key: string } | null }).permissions?.key ?? '').filter(Boolean));
 }

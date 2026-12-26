@@ -196,13 +196,13 @@ function TwilioTelnyxCard({ provider }: { provider: TelephonyProviderSummary }):
                 Disconnect {provider.display_name} ({provider.masked_credential})?
               </p>
               <p className="text-xs text-ink-600">
-                Its saved credentials are deleted from CloudiOS. Nothing changes in your {provider.display_name} account, and no number is released there.
+                Its saved credentials are deleted from CloudiSpace. Nothing changes in your {provider.display_name} account, and no number is released there.
               </p>
               {numberCount > 0 && (
                 <label className="flex items-start gap-2 text-xs">
                   <input type="checkbox" className="mt-0.5" checked={removeNumbers} onChange={(e) => setRemoveNumbers(e.target.checked)} />
                   <span>
-                    Also remove this account's {numberCount} phone number{numberCount === 1 ? '' : 's'} from CloudiOS (recommended - otherwise
+                    Also remove this account's {numberCount} phone number{numberCount === 1 ? '' : 's'} from CloudiSpace (recommended - otherwise
                     campaigns could still dial with {numberCount === 1 ? 'it' : 'them'}). Call history keeps the number.
                   </span>
                 </label>

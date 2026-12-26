@@ -41,7 +41,7 @@ async function bestEffortSyncVapi(supabase: ReturnType<typeof getSupabaseAdmin>,
     if (!provider) return null;
     return await ensureVapiPhoneNumberImported(supabase, orgId, phoneNumberRow, provider);
   } catch {
-    return null; // best-effort - the row still has a normal CloudiOS status either way
+    return null; // best-effort - the row still has a normal CloudiSpace status either way
   }
 }
 
@@ -515,7 +515,7 @@ export async function phoneNumberRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // DELETE /api/v1/phone-numbers/:id - releases the number from
-  // CloudiOS's own registry ONLY. For Twilio/Telnyx numbers this
+  // CloudiSpace's own registry ONLY. For Twilio/Telnyx numbers this
   // NEVER calls the carrier to release/delete the real number - see
   // TwilioProvider/TelnyxProvider's disconnect() doc comment. Releasing a
   // real number from the carrier account is a deliberate, separate action
@@ -547,7 +547,7 @@ export async function phoneNumberRoutes(app: FastifyInstance): Promise<void> {
     const carrierNote =
       existing.provider_key === 'byon'
         ? undefined
-        : `This only removed ${existing.phone_number} from CloudiOS - it was NOT released from your ${TELEPHONY_PROVIDER_LABELS[existing.provider_key as TelephonyProviderKey]} account. Release it there directly if you no longer want to be billed for it.`;
+        : `This only removed ${existing.phone_number} from CloudiSpace - it was NOT released from your ${TELEPHONY_PROVIDER_LABELS[existing.provider_key as TelephonyProviderKey]} account. Release it there directly if you no longer want to be billed for it.`;
 
     return ok({ deleted: true }, { message: carrierNote ?? 'Phone number removed.' });
   });

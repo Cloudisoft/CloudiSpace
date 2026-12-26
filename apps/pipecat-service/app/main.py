@@ -44,7 +44,7 @@ from .webhook_client import post_event
 
 logger = logging.getLogger("pipecat_service")
 
-app = FastAPI(title="CloudiOS voice engine", version="0.2.0")
+app = FastAPI(title="CloudiSpace voice engine", version="0.2.0")
 app.include_router(plivo_router)
 
 _registered_webhook_url: Optional[str] = None

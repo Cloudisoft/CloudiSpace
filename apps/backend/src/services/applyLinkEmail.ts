@@ -30,14 +30,14 @@ export function applyEmailConfig() {
     enabled: (process.env.APPLY_EMAIL_ENABLED ?? 'true').toLowerCase() !== 'false' && applyUrl !== '' && fromEmail !== '',
     applyUrl,
     fromEmail,
-    fromName: process.env.APPLY_EMAIL_FROM_NAME || 'CloudiOS',
+    fromName: process.env.APPLY_EMAIL_FROM_NAME || 'CloudiSpace',
     // Hidden copy of every apply email, e.g. the company's own mailbox
     // (comma-separated). Empty = no copy.
     bcc: (process.env.APPLY_EMAIL_BCC ?? '')
       .split(',')
       .map((s) => s.trim())
       .filter((s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)),
-    subject: process.env.APPLY_EMAIL_SUBJECT || 'Your next step with CloudiOS: apply online',
+    subject: process.env.APPLY_EMAIL_SUBJECT || 'Your next step with CloudiSpace: apply online',
     websiteUrl: emailBrand().websiteUrl,
     logoUrl: emailBrand().logoUrl,
   };

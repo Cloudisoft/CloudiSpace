@@ -3,9 +3,7 @@ import { lazyPage } from './lib/lazyPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { EmptyStatePlaceholder } from './components/EmptyStatePlaceholder';
 import { FullScreenSpinner } from './components/FullScreenSpinner';
-import { NAV_ITEMS } from './lib/navigation';
 
 // Every page is loaded on demand rather than bundled into the single
 // initial JS payload - before this, the whole app (every settings tab,
@@ -20,6 +18,19 @@ const ResetPasswordPage = lazyPage(() => import('./pages/auth/ResetPasswordPage'
 const VerifyEmailPendingPage = lazyPage(() => import('./pages/auth/VerifyEmailPendingPage'), (m) => m.VerifyEmailPendingPage);
 const AcceptInvitationPage = lazyPage(() => import('./pages/auth/AcceptInvitationPage'), (m) => m.AcceptInvitationPage);
 const DashboardPage = lazyPage(() => import('./pages/DashboardPage'), (m) => m.DashboardPage);
+const CommandCenterPage = lazyPage(() => import('./pages/business/CommandCenterPage'), (m) => m.CommandCenterPage);
+const CrmPage = lazyPage(() => import('./pages/business/CrmPage'), (m) => m.CrmPage);
+const CrmLeadPage = lazyPage(() => import('./pages/business/CrmLeadPage'), (m) => m.CrmLeadPage);
+const ClientsPage = lazyPage(() => import('./pages/business/ClientsPage'), (m) => m.ClientsPage);
+const ProjectsPage = lazyPage(() => import('./pages/business/ProjectsPage'), (m) => m.ProjectsPage);
+const ProjectPage = lazyPage(() => import('./pages/business/ProjectsPage'), (m) => m.ProjectPage);
+const TasksPage = lazyPage(() => import('./pages/business/TasksPage'), (m) => m.TasksPage);
+const FinancePage = lazyPage(() => import('./pages/business/FinancePage'), (m) => m.FinancePage);
+const PeoplePage = lazyPage(() => import('./pages/business/PeoplePage'), (m) => m.PeoplePage);
+const PersonPage = lazyPage(() => import('./pages/business/PersonPage'), (m) => m.PersonPage);
+const MyHrPage = lazyPage(() => import('./pages/business/PersonPage'), (m) => m.MyHrPage);
+const CloudiPage = lazyPage(() => import('./pages/cloudi/CloudiPage'), (m) => m.CloudiPage);
+const CloudiSpacePage = lazyPage(() => import('./pages/cloudi/CloudiSpacePage'), (m) => m.CloudiSpacePage);
 const AnalyticsPage = lazyPage(() => import('./pages/AnalyticsPage'), (m) => m.AnalyticsPage);
 const CampaignsPage = lazyPage(() => import('./pages/CampaignsPage'), (m) => m.CampaignsPage);
 const CampaignDetailPage = lazyPage(() => import('./pages/CampaignDetailPage'), (m) => m.CampaignDetailPage);
@@ -53,7 +64,6 @@ const ExportHistorySettingsPage = lazyPage(() => import('./pages/settings/Export
 const SystemHealthSettingsPage = lazyPage(() => import('./pages/settings/SystemHealthSettingsPage'), (m) => m.SystemHealthSettingsPage);
 const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage'), (m) => m.NotFoundPage);
 
-const placeholderNavItems = NAV_ITEMS.filter((item) => !item.builtInPhase1);
 
 export default function App(): JSX.Element {
   return (
@@ -71,7 +81,21 @@ export default function App(): JSX.Element {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
             <Route index element={<Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/dashboard" element={<CommandCenterPage />} />
+            <Route path="/crm" element={<CrmPage />} />
+            <Route path="/crm/:id" element={<CrmLeadPage />} />
+            <Route path="/clients" element={<ClientsPage />} />
+            <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/projects/:id" element={<ProjectPage />} />
+            <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/finance" element={<FinancePage />} />
+            <Route path="/people" element={<PeoplePage />} />
+            <Route path="/people/:id" element={<PersonPage />} />
+            <Route path="/me" element={<MyHrPage />} />
+            <Route path="/cloudi" element={<CloudiPage />} />
+            <Route path="/cloudispace" element={<CloudiSpacePage />} />
+            <Route path="/cloudispace/:tab" element={<CloudiSpacePage />} />
+            <Route path="/dialer" element={<DashboardPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/campaigns" element={<CampaignsPage />} />
             <Route path="/campaigns/:id" element={<CampaignDetailPage />} />
@@ -108,13 +132,6 @@ export default function App(): JSX.Element {
               <Route path="system-health" element={<SystemHealthSettingsPage />} />
             </Route>
 
-            {placeholderNavItems.map((item) => (
-              <Route
-                key={item.id}
-                path={item.path}
-                element={<EmptyStatePlaceholder title={item.label} icon={item.icon} />}
-              />
-            ))}
           </Route>
         </Route>
 

@@ -1,0 +1,41 @@
+import type { Money } from '@cloudios/shared';
+
+/** initial_payment_received -> Initial payment received */
+export const words = (value: string): string => {
+  const text = value.replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+export const amount = (value: number, currency: string): string => {
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: Number.isInteger(value) ? 0 : 2 }).format(value);
+  } catch {
+    return `${value} ${currency}`;
+  }
+};
+/** One amount per currency; they are never added up. */
+export const money = (value: Money | null | undefined): string => {
+  const parts = Object.entries(value ?? {}).map(([currency, sum]) => amount(sum, currency));
+  return parts.length ? parts.join(' + ') : '0';
+};
+export const usd = (value: number): string => `$${value.toFixed(value !== 0 && value < 1 ? 4 : 2)}`;
+
+/** "2026-05-01" is a calendar day, not midnight in London. */
+export const day = (value: string | null | undefined): string => {
+  if (!value) return '';
+  const date = value.length === 10 ? new Date(`${value}T00:00:00`) : new Date(value);
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+};
+export const dateTime = (value: string | null | undefined): string =>
+  value ? new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+export const monthName = (value: string): string => new Date(`${value.slice(0, 7)}-01T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+
+const pad = (n: number) => String(n).padStart(2, '0');
+export const isoDay = (date = new Date()): string => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+/** Value of a datetime-local input for a stored timestamp. */
+export const localInput = (value: string | null | undefined): string => {
+  if (!value) return '';
+  const date = new Date(value);
+  return `${isoDay(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+export const isPast = (value: string | null | undefined): boolean => Boolean(value && value.slice(0, 10) < isoDay());

@@ -15,7 +15,7 @@ describe('renderBrandedEmail', () => {
     expect(html).toContain('src="https://app.example.com/email/logo.png"');
     expect(html).toContain('mailto:contact@example.com');
     expect(html).toContain('example.com');
-    expect(html).toContain('CloudiOS');
+    expect(html).toContain('CloudiSpace');
     expect(html).toContain('<p>Body</p>');
     expect(html).toContain('tel:+12025550143');
   });
