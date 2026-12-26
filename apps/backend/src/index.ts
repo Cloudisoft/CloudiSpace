@@ -75,6 +75,7 @@ import { emailCampaignRoutes } from './routes/emailCampaigns.js';
 import { emailSuppressionRoutes } from './routes/emailSuppressions.js';
 import { adminHealthRoutes } from './routes/admin.js';
 import { businessRoutes } from './routes/business.js';
+import { leadFormRoutes } from './routes/leadForms.js';
 import { cloudiRoutes } from './routes/cloudi.js';
 import { SmsProviderError, SmsProviderNotConfiguredError } from './lib/sms/types.js';
 import { SmtpNotConfiguredError, SmtpSendError } from './services/smtpProvider.js';
@@ -225,6 +226,8 @@ export function buildApp() {
       api.register(adminHealthRoutes, { prefix: '/admin' });
       // CRM, HR, projects, tasks and finance.
       api.register(businessRoutes, { prefix: '/business' });
+      // Without sign-in: the web forms that visitors fill in.
+      api.register(leadFormRoutes, { prefix: '/public/lead-forms' });
       // CloudiSpace: agents, runs, approvals.
       api.register(cloudiRoutes, { prefix: '/cloudi' });
     },

@@ -24,13 +24,21 @@ Rights are `<module>.view` (own), `.view_team` (people they manage) and `.view_a
 | Role | Gets |
 | --- | --- |
 | Global admin (`SUPER_ADMIN`) | Everything |
-| Admin | Everything except salaries, payroll and giving access to single clients |
-| HR | Employees, documents, attendance and leave. No salaries and nothing outside HR |
-| Marketing (`MARKETING`) | Campaigns, contacts, messaging and their results. Nothing else |
+| Admin | Everything except salaries, payroll, giving access to single clients and assigning tasks. For that reason only the global admin can make someone a manager |
+| HR | Employees, documents, attendance and leave, and own tasks. No salaries and nothing outside HR |
+| Marketing (`MARKETING`) | Campaigns, contacts, messaging and their results, and own tasks. Nothing else |
 | Manager | The work of their team; assigns tasks and takes them back. No salaries, finance or private documents. |
 | Employee (`AGENT`) | Own work, own HR record; hands over own tasks with a reason |
 
 Nobody can hand out a right they don't have; a database trigger enforces it.
+
+### Selling
+
+- **Today** (`lib/leadRanking.ts`): half of the order is urgency, a quarter the chance of winning, a quarter the value compared with leads in the same currency. A lead with a follow-up in the future is not listed.
+- **Chances** come from `crm_stage_odds()`: of the company's decided leads that were once in a stage, how many were won. Below 10 decided leads a fixed starting estimate is used, and the Results page says so.
+- **Web forms**: `POST /api/v1/public/lead-forms/:key` needs no sign-in, takes 10 entries a minute per address and answers the same whether or not the person is known. `capture_lead()` runs for the backend only. It gives leads out in turn, adds a repeat entry to the open lead, and sends a returning client to whoever won them.
+- **Follow-up plans** only prepare the next step and its text. A person sends every email.
+- **Duplicates** match the email or the last ten digits of the phone. For leads out of someone's sight they show only the owner's name.
 
 ### Tasks changing hands
 

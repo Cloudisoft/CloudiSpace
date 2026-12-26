@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PhoneCall } from 'lucide-react';
-import { ALL_LEAD_STAGES, CALL_PURPOSES, type CrmActivity, type CrmLead, type LeadStage, type Project } from '@cloudios/shared';
+import { ALL_LEAD_STAGES, CALL_PURPOSES, type CrmActivity, type CrmLead, type FollowUpPlan, type LeadStage, type Project } from '@cloudios/shared';
 import { choices, Facts, Loaded, Modal, PageHeader, RecordForm, selectClass, Status } from '../../components/kit';
 import { Alert, Button, Card } from '../../components/ui';
 import { useAgents } from '../../hooks/useAgents';
@@ -10,6 +10,7 @@ import { useBusiness, usePeople, useSave } from '../../hooks/useBusiness';
 import { usePhoneNumbers } from '../../hooks/usePhoneNumbers';
 import { api, describeApiError } from '../../lib/apiClient';
 import { amount, dateTime, day, words } from '../../lib/format';
+import { ContactButtons } from './crm/contact';
 import { leadFields, useMoveLead } from './CrmPage';
 
 export function CrmLeadPage(): JSX.Element {
@@ -21,6 +22,7 @@ export function CrmLeadPage(): JSX.Element {
   const activities = useBusiness<CrmActivity[]>('/business/crm-activities', { lead_id: id });
   const canProjects = ['projects.view', 'projects.view_team', 'projects.view_all'].some(hasPermission);
   const projects = useBusiness<Project[]>('/business/projects', { crm_lead_id: id }, canProjects);
+  const plans = useBusiness<FollowUpPlan[]>('/business/follow-up-plans');
   const save = useSave<{ id: string }>();
   const { move, dialog, error } = useMoveLead();
   const [open, setOpen] = useState<'edit' | 'project' | 'call' | 'delete' | null>(null);
@@ -31,11 +33,14 @@ export function CrmLeadPage(): JSX.Element {
     <Loaded query={lead}>
       {(l) => {
         const canEdit = l.may_edit;
+        const plan = plans.data?.find((p) => p.id === l.plan_id);
+        const step = plan?.steps[l.plan_step] ?? null;
         const canStartProject = canEdit && hasPermission('projects.manage') && ['won', 'initial_payment_received'].includes(l.stage);
         return (
           <div>
             <Link to="/crm" className="text-sm text-royal-700 hover:underline">All leads</Link>
             <PageHeader title={l.title} note={[l.contact_name, l.company].filter(Boolean).join(', ')}>
+              {canEdit && <ContactButtons lead={l} step={step} />}
               {canEdit && l.phone && hasPermission('calls.manage') && hasPermission('leads.create') && <Button variant="secondary" onClick={() => setOpen('call')}><PhoneCall className="h-4 w-4" /> Call with AI</Button>}
               {canStartProject && <Button onClick={() => setOpen('project')}>Create project</Button>}
               {canEdit && <Button variant="secondary" onClick={() => setOpen('edit')}>Edit</Button>}
@@ -59,6 +64,8 @@ export function CrmLeadPage(): JSX.Element {
                     ['Value', l.value ? amount(l.value, l.currency) : null], ['Owner', nameOf(l.owner_id)],
                     ['Email', l.email && <a className="text-royal-700 hover:underline" href={`mailto:${l.email}`}>{l.email}</a>], ['Phone', l.phone],
                     ['Source', words(l.source)], ['Service', l.service], ['Expected to close', day(l.expected_close_on)], ['Next follow-up', dateTime(l.next_follow_up_at)],
+                    ...(plan ? [['Follow-up plan', `${plan.name}, ${step ? `next: ${step.action} (step ${l.plan_step + 1} of ${plan.steps.length})` : 'finished'}`] as [string, string]] : []),
+                    ...(l.form_id ? [['May be called and messaged', l.consent_at ? `Agreed on ${day(l.consent_at)}` : 'Not agreed in the form'] as [string, string]] : []),
                     ...(l.lost_reason ? [['Reason', l.lost_reason] as [string, string]] : []), ['Notes', l.notes],
                   ]} />
                 </Card>
@@ -70,9 +77,9 @@ export function CrmLeadPage(): JSX.Element {
                 <h2 className="mb-4 text-base font-semibold text-ink-900">Timeline</h2>
                 {canEdit && (
                   <div className="mb-6 border-b border-ink-100 pb-6">
-                    <RecordForm key={activities.data?.length} submit="Add"
-                      fields={[{ name: 'kind', label: 'What happened', type: 'select', required: true, options: choices(['note', 'call', 'email', 'meeting']), value: 'note' }, { name: 'body', label: 'Text', type: 'textarea', required: true }]}
-                      onSubmit={(body) => save.mutateAsync({ path: '/business/crm-activities', body: { ...body, lead_id: l.id } })} />
+                    <RecordForm key={activities.data?.length} submit="Add note"
+                      fields={[{ name: 'body', label: 'Note', type: 'textarea', required: true }]}
+                      onSubmit={(body) => save.mutateAsync({ path: '/business/crm-activities', body: { ...body, kind: 'note', lead_id: l.id } })} />
                   </div>
                 )}
                 <Loaded query={activities} empty={<p className="text-sm text-ink-500">Nothing yet.</p>}>
@@ -91,7 +98,7 @@ export function CrmLeadPage(): JSX.Element {
             </div>
             {open === 'edit' && (
               <Modal title="Edit lead" onClose={close} wide>
-                <RecordForm fields={leadFields(options, hasPermission('crm.assign'), l)} submit="Save" onCancel={close}
+                <RecordForm fields={leadFields(options, hasPermission('crm.assign'), plans.data ?? [], l)} submit="Save" onCancel={close}
                   onSubmit={async (body) => { await save.mutateAsync({ method: 'patch', path: `/business/crm-leads/${l.id}`, body }); close(); }} />
               </Modal>
             )}

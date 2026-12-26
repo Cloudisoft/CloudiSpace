@@ -11,6 +11,7 @@ import { getSupabaseAdmin } from '../lib/supabase.js';
 import { rows, userDb } from '../lib/userDb.js';
 import { schemas } from '../schemas/business.js';
 import { uuidSchema } from '../schemas/common.js';
+import { crmRoutes } from './crm.js';
 import { isOnDncList } from '../lib/leadHelpers.js';
 
 const CRM = ['crm.view', 'crm.view_team', 'crm.view_all'];
@@ -73,6 +74,7 @@ async function removeFile(req: FastifyRequest, table: FileTable) {
 
 export async function businessRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', authenticate);
+  crmRoutes(app);
 
   // --- People ---------------------------------------------------------------
   // Names of colleagues, to know who a task or lead belongs to. The database

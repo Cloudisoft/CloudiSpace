@@ -145,7 +145,93 @@ export interface CrmLead extends Base {
   last_activity_at: string;
   won_at: string | null;
   notes: string | null;
+  first_contact_at: string | null;
+  form_id: string | null;
+  /** When the person agreed, in a web form, to be called or messaged. */
+  consent_at: string | null;
+  plan_id: string | null;
+  plan_step: number;
   may_edit: boolean;
+}
+export const PLAN_ACTIONS = ['call', 'email', 'message', 'meeting'] as const;
+export interface PlanStep {
+  /** Counted from the start of the plan. */
+  day: number;
+  action: (typeof PLAN_ACTIONS)[number];
+  text: string;
+}
+export interface FollowUpPlan extends Base {
+  name: string;
+  steps: PlanStep[];
+}
+export interface LeadForm extends Base {
+  public_key: string;
+  name: string;
+  intro: string | null;
+  thanks: string | null;
+  source: (typeof LEAD_SOURCES)[number];
+  owner_ids: string[];
+  plan_id: string | null;
+  active: boolean;
+}
+/** Why a lead is on the list of today. */
+export type TodayReason = 'unassigned' | 'new' | 'follow_up' | 'close_date' | 'plan_done' | 'no_next_step';
+export interface TodayItem {
+  lead: CrmLead;
+  reason: TodayReason;
+  /** Since when it waits. */
+  since: string;
+  score: number;
+  /** Chance of winning, 0 to 1. */
+  odds: number;
+  step: PlanStep | null;
+}
+export interface TodayList {
+  items: TodayItem[];
+  total: number;
+}
+export interface ResultRow {
+  kind: 'owner' | 'source';
+  key: string | null;
+  new: number;
+  won: number;
+  lost: number;
+  open: number;
+  waiting: number;
+  response_seconds: number | null;
+  value: Money;
+}
+export interface StageOdds {
+  stage: LeadStage;
+  odds: number;
+  /** Decided leads it is counted from; null while it is still an estimate. */
+  based_on: number | null;
+}
+export interface CrmResults {
+  rows: ResultRow[];
+  lost_reasons: { reason: string; count: number }[];
+  forecast: { month: string | null; currency: string; total: number; likely: number; count: number }[];
+  odds: StageOdds[];
+  open_without_value: number;
+}
+export interface DuplicateLead {
+  /** Null when the lead belongs to someone whose leads you can't see. */
+  id: string | null;
+  title: string | null;
+  stage: LeadStage | null;
+  owner_name: string | null;
+  email: string | null;
+  phone_key: string | null;
+}
+export interface ImportResult {
+  columns: { header: string; field: string | null }[];
+  ready: number;
+  duplicates: number;
+  failed: number;
+  /** The first of them. */
+  errors: { row: number; message: string }[];
+  sample: Partial<CrmLead>[];
+  created: number;
 }
 export interface CrmActivity extends Base {
   lead_id: string;

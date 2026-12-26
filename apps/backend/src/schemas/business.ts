@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  ALL_LEAD_STAGES, EMPLOYMENT_TYPES, EXPENSE_CATEGORIES, INVOICE_KINDS, LEAD_SOURCES, LEAVE_TYPES, PROJECT_STAGES, TASK_PRIORITIES, TASK_STATUSES,
+  ALL_LEAD_STAGES, EMPLOYMENT_TYPES, EXPENSE_CATEGORIES, INVOICE_KINDS, LEAD_SOURCES, LEAVE_TYPES, PLAN_ACTIONS, PROJECT_STAGES, TASK_PRIORITIES, TASK_STATUSES,
 } from '@cloudios/shared';
 import { emailSchema, uuidSchema } from './common.js';
 
@@ -50,6 +50,16 @@ const lead = z.object({
   expected_close_on: date.nullish(),
   next_follow_up_at: z.string().datetime({ offset: true }).nullish(),
   notes: optional(5000),
+  plan_id: id,
+});
+const plan = z.object({
+  name: name(120),
+  steps: z.array(z.object({ day: z.number().int().min(0).max(365), action: z.enum(PLAN_ACTIONS), text: text(4000) })).min(1, 'Add a step.').max(20)
+    .refine((steps) => steps.every((s, i) => i === 0 || s.day > steps[i - 1]!.day), 'Each step has to be on a later day than the one before.'),
+});
+const leadForm = z.object({
+  name: name(120), intro: optional(500), thanks: optional(500), source: z.enum(LEAD_SOURCES).optional(),
+  owner_ids: z.array(uuidSchema).max(100).optional(), plan_id: id, active: z.boolean().optional(),
 });
 const project = z.object({
   name: name(), description: optional(5000), client_id: id, manager_id: id, starts_on: date.nullish(), due_on: date.nullish(),
@@ -107,6 +117,20 @@ export const schemas = {
     create: lead.refine((v) => v.email || v.phone, { message: 'Enter an email address or a phone number.', path: ['email'] }),
     update: partial(lead.extend({ stage: z.enum(ALL_LEAD_STAGES), lost_reason: optional(1000) })),
   },
+  plan: { create: plan, update: partial(plan) },
+  leadForm: { create: leadForm, update: partial(leadForm) },
+  logContact: z.object({
+    kind: z.enum(['call', 'email', 'meeting']), outcome: z.enum(['reached', 'no_answer', 'sent']), note: optional(4000),
+    next_follow_up_at: z.string().datetime({ offset: true }).nullish(),
+  }),
+  leadEmail: z.object({ subject: name(300), body: name(4500), next_follow_up_at: z.string().datetime({ offset: true }).nullish() }),
+  /** What a visitor of a web form may send. */
+  formEntry: z.object({
+    contact_name: name(200), email, phone: optional(40), company: optional(200), message: optional(4000), consent: z.boolean().optional(),
+    // Hidden from people; only bots fill it in.
+    website: z.string().max(500).optional(),
+  }).refine((v) => v.email || v.phone, { message: 'Enter an email address or a phone number.', path: ['email'] })
+    .refine((v) => !v.phone || v.phone.replace(/\D/g, '').length >= 7, { message: 'Enter the whole phone number.', path: ['phone'] }),
   activity: { create: z.object({ lead_id: uuidSchema, kind: z.enum(['note', 'call', 'email', 'meeting']), body: name(5000), occurred_at: z.string().datetime({ offset: true }).optional() }) },
   project: { create: project.extend({ crm_lead_id: id }), update: partial(project.extend({ stage: z.enum(PROJECT_STAGES) })) },
   projectMember: { create: z.object({ project_id: uuidSchema, user_id: uuidSchema }) },

@@ -20,6 +20,8 @@ const AcceptInvitationPage = lazyPage(() => import('./pages/auth/AcceptInvitatio
 const DashboardPage = lazyPage(() => import('./pages/DashboardPage'), (m) => m.DashboardPage);
 const CommandCenterPage = lazyPage(() => import('./pages/business/CommandCenterPage'), (m) => m.CommandCenterPage);
 const CrmPage = lazyPage(() => import('./pages/business/CrmPage'), (m) => m.CrmPage);
+const CrmSetupPage = lazyPage(() => import('./pages/business/crm/CrmSetupPage'), (m) => m.CrmSetupPage);
+const PublicFormPage = lazyPage(() => import('./pages/PublicFormPage'), (m) => m.PublicFormPage);
 const CrmLeadPage = lazyPage(() => import('./pages/business/CrmLeadPage'), (m) => m.CrmLeadPage);
 const ClientsPage = lazyPage(() => import('./pages/business/ClientsPage'), (m) => m.ClientsPage);
 const ProjectsPage = lazyPage(() => import('./pages/business/ProjectsPage'), (m) => m.ProjectsPage);
@@ -77,6 +79,7 @@ export default function App(): JSX.Element {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPendingPage />} />
         <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+        <Route path="/f/:key" element={<PublicFormPage />} />
 
         {/* Authenticated app */}
         <Route element={<ProtectedRoute />}>
@@ -84,6 +87,7 @@ export default function App(): JSX.Element {
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<CommandCenterPage />} />
             <Route path="/crm" element={<CrmPage />} />
+            <Route path="/crm/setup" element={<CrmSetupPage />} />
             <Route path="/crm/:id" element={<CrmLeadPage />} />
             <Route path="/clients" element={<ClientsPage />} />
             <Route path="/clients/:id" element={<ClientPage />} />

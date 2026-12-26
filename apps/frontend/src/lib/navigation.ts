@@ -49,7 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Business',
     items: [
-      { id: 'dashboard', label: 'Command center', path: '/dashboard', icon: LayoutDashboard, permissions: [...scoped('crm'), ...scoped('projects'), ...scoped('tasks'), 'finance.view', 'employees.view_team', 'employees.view_all'] },
+      { id: 'dashboard', label: 'Command center', path: '/dashboard', icon: LayoutDashboard, permissions: [...scoped('crm'), ...scoped('projects'), 'tasks.view_team', 'tasks.view_all', 'finance.view', 'employees.view_team', 'employees.view_all'] },
       { id: 'crm', label: 'CRM', path: '/crm', icon: Handshake, permissions: scoped('crm') },
       { id: 'clients', label: 'Clients', path: '/clients', icon: Building2, permissions: [...scoped('crm'), 'finance.view'] },
       { id: 'projects', label: 'Projects', path: '/projects', icon: FolderKanban, permissions: scoped('projects') },

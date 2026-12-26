@@ -5,6 +5,8 @@
 ## Done and verified
 
 - [x] Sign-up, sign-in, invitations, roles; separation of organizations
+- [x] CRM Today list, follow-up plans, web forms, CSV import, duplicate warning, forecast and results per source and person
+- [x] Tasks for every role; only managers and the global admin assign them
 - [x] Task updates with notes, files and status; hand over with a reason, assign and take back; full history
 - [x] HR and Marketing roles that see their own area only
 - [x] CloudiSpace logo and its colors
@@ -20,6 +22,7 @@
 
 ## Built, not yet tried with a real account
 
+- [ ] Email to a lead from the CRM (tested with a stand-in mail server)
 - [ ] A live call through Vapi
 - [ ] A live call in India through Plivo and pipecat-service
 - [ ] A live answer from the AI provider
@@ -39,6 +42,7 @@ Not included: payroll does not calculate taxes, and marking it as paid sends no 
 
 ## Log
 
+- **CRM selling tools**: migrations 82 and 83. Found and fixed: a lead that an employee added belonged to nobody.
 - **Dialer** imported; India routed through Plivo, other countries through Vapi.
 - **Business core, HR, finance, Cloudi**: schema, API and real-database tests.
 - **App**: all pages for the above; renamed to CloudiSpace, powered by Cloudisoft; new look.

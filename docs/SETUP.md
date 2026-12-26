@@ -47,4 +47,6 @@ These switch features on:
 4. To let someone work on a client outside their own work, use **Client access** in User accounts, or **Who else has access** on the client.
 5. Set who reports to whom. Managers see the work of the people under them.
 6. Under **Finance > Revenue targets**, set this month's target.
-7. For AI calls, add a phone number and an active voice agent, then use **Call with AI** on a lead.
+7. Under **CRM > Forms and plans**, make a follow-up plan and a web form, and put the form's link or code on your website. Bring in existing leads with **CRM > Import**.
+8. Add your email account under **Messaging**, so people can email leads.
+9. For AI calls, add a phone number and an active voice agent, then use **Call with AI** on a lead.

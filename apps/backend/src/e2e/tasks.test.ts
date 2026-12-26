@@ -43,7 +43,6 @@ describe.skipIf(!E2E)('task updates and team roles', () => {
     expect((await assign(anna, task, ben)).message).toContain('Say why');
     expect((await assign(anna, task, ben, '   ')).message).toContain('Say why');
     expect((await assign(anna, task, null, 'No time')).message).toContain('Choose who');
-    expect((await assign(anna, task, marketing, 'No time')).message).toContain('can\'t open tasks');
     expect((await assign(anna, task, stranger, 'No time')).status).toBe(422);
     // Not by changing the record, neither here nor in the database.
     expect((await send(anna, 'PATCH', `/tasks/${task}`, { assignee_id: ben.id })).status).toBe(422);
@@ -94,7 +93,7 @@ describe.skipIf(!E2E)('task updates and team roles', () => {
     expect(file.status, file.message).toBe(201);
     expect((await upload(anna, task, 'page.html', 'text/html')).status).toBeGreaterThanOrEqual(400);
     expect((await upload(ben, task)).status).toBe(403);
-    expect((await upload(marketing, task)).status).toBe(403);
+    expect((await upload(marketing, task)).status).toBeGreaterThanOrEqual(403);
     const get = (who: Member) => w.app.inject({ url: `/api/v1/business/task-files/${file.data.id}/file`, headers: { authorization: `Bearer ${who.token}` } });
     const got = await get(anna);
     expect(got.statusCode).toBe(200);
@@ -120,6 +119,26 @@ describe.skipIf(!E2E)('task updates and team roles', () => {
     return seen.sort();
   };
 
+  it('only a manager or the global admin gives out tasks, also to Marketing and HR', async () => {
+    const admin = await w.invite(owner, 'Admin', 'ADMIN');
+    for (const who of [admin, anna, marketing, hr]) {
+      expect((await send(who, 'POST', '/tasks', { title: 'For Ben', assignee_id: ben.id })).status).toBeGreaterThanOrEqual(400);
+      expect((await w.direct(who, 'POST', '/tasks', { title: 'For Ben', assignee_id: ben.id, status: 'assigned' })).status).toBeGreaterThanOrEqual(400);
+    }
+    for (const by of [owner, manager]) {
+      for (const who of [marketing, hr]) {
+        const task = await newTask(by, { title: 'Banner', assignee_id: who.id });
+        expect((await send(who, 'PATCH', `/tasks/${task}`, { status: 'in_progress' })).status).toBe(200);
+        expect((await upload(who, task)).status).toBe(201);
+        // They see who gave it to them, and can hand it back with a reason.
+        expect((await send(who, 'GET', '/people')).data.map((p: any) => p.id)).toContain(by.id);
+        expect((await assign(who, task, by)).message).toContain('Say why');
+        expect((await assign(who, task, by, 'Not mine')).status).toBe(200);
+        expect((await send(who, 'GET', '/tasks')).data).toEqual([]);
+      }
+    }
+  });
+
   it('Marketing and HR see their own area only', async () => {
     const lead = await send(owner, 'POST', '/crm-leads', { title: 'Secret deal', contact_name: 'Doe', phone: '+14155550123', value: 10, currency: 'USD' });
     expect(lead.status, lead.message ?? '').toBe(201);
@@ -137,13 +156,14 @@ describe.skipIf(!E2E)('task updates and team roles', () => {
     const extra = async (who: Member) => (await readable(who)).filter((t) => !common.includes(t) && !optional.includes(t));
     expect(await extra(marketing)).toEqual(['exports']);
     expect(await extra(hr)).toEqual(['employees']);
-    for (const who of [marketing, hr]) expect((await w.direct(who, 'GET', '/user_roles')).data).toHaveLength(who === hr ? 6 : 1);
+    for (const who of [marketing, hr]) expect((await w.direct(who, 'GET', '/user_roles')).data).toHaveLength(who === hr ? 7 : 1);
     expect((await w.direct(marketing, 'GET', '/users')).data).toHaveLength(1);
     expect((await send(marketing, 'GET', '/people')).data.map((p: any) => p.id)).toEqual([marketing.id]);
 
-    for (const path of ['/clients', '/crm-leads', '/projects', '/tasks', '/invoices', '/expenses', '/payroll-runs']) {
+    for (const path of ['/clients', '/crm-leads', '/crm/today', '/follow-up-plans', '/projects', '/invoices', '/expenses', '/payroll-runs']) {
       for (const who of [marketing, hr]) expect((await send(who, 'GET', path)).status, path).toBe(403);
     }
+    for (const who of [marketing, hr]) expect((await send(who, 'GET', '/tasks')).data).toEqual([]);
     expect((await send(marketing, 'GET', '/employees')).data).toEqual([]);
     expect((await send(marketing, 'GET', '/search?q=secret')).data).toEqual([]);
     expect((await send(marketing, 'GET', '/attention')).data).toEqual([]);

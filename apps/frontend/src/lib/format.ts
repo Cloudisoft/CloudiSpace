@@ -10,11 +10,11 @@ const ROLES: Record<string, string> = { SUPER_ADMIN: 'Global admin', AGENT: 'Emp
 /** What the built-in roles are for, for whoever hands them out. */
 export const ROLE_NOTES: Record<string, string> = {
   SUPER_ADMIN: 'Everything, including salaries, giving access to clients and completing any task.',
-  ADMIN: 'Everything except salaries, payroll and giving access to single clients.',
+  ADMIN: 'Everything except salaries, payroll, giving access to single clients and assigning tasks.',
   MANAGER: 'Own work and the work of their team. Assigns tasks and takes them back. No salaries or finance.',
   AGENT: 'Own work and own HR record only. Can hand over own tasks with a reason.',
-  HR: 'Employees, documents, attendance and leave. No salaries, CRM, tasks, finance or marketing.',
-  MARKETING: 'Campaigns, contact lists, messaging and their results. Nothing else.',
+  HR: 'Employees, documents, attendance and leave. Own tasks. No salaries, CRM, finance or marketing.',
+  MARKETING: 'Campaigns, contact lists, messaging and their results, and own tasks. Nothing else.',
   VIEWER: 'Reads the dialer. No CRM, HR or finance.',
 };
 export const roleName = (name: string): string => ROLES[name] ?? (name === name.toUpperCase() ? words(name.toLowerCase()) : name);
@@ -42,6 +42,16 @@ export const day = (value: string | null | undefined): string => {
 export const dateTime = (value: string | null | undefined): string =>
   value ? new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 export const monthName = (value: string): string => new Date(`${value.slice(0, 7)}-01T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+
+/** A length of time in its largest unit: 5 minutes, 3 hours, 12 days. */
+export const span = (seconds: number): string => {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return 'less than a minute';
+  const [n, unit] = s < 3600 ? [Math.round(s / 60), 'minute'] : s < 172_800 ? [Math.round(s / 3600), 'hour'] : [Math.round(s / 86_400), 'day'];
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+};
+
+export const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export const isoDay = (date = new Date()): string => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
