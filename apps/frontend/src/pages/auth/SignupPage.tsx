@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../../components/AuthLayout';
 import { Alert, Button, Input, Label } from '../../components/ui';
 import { api, ApiClientError } from '../../lib/apiClient';
@@ -16,7 +16,7 @@ export function SignupPage(): JSX.Element {
   const navigate = useNavigate();
   const [organizationName, setOrganizationName] = useState('');
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState((useLocation() as { state?: { email?: string } }).state?.email ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -104,7 +104,7 @@ export function SignupPage(): JSX.Element {
       </form>
       <p className="mt-6 text-center text-sm text-ink-500">
         Already have an account?{' '}
-        <Link to="/login" className="font-medium text-ink-900 hover:underline">
+        <Link to="/login" state={{ email }} className="font-medium text-ink-900 hover:underline">
           Sign in
         </Link>
       </p>

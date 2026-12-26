@@ -1,16 +1,19 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../../components/AuthLayout';
 import { Alert, Button, Input, Label } from '../../components/ui';
+import { useAuth } from '../../hooks/useAuth';
+import { api, describeApiError } from '../../lib/apiClient';
 import { supabase } from '../../lib/supabaseClient';
 import { preloadAllPages } from '../../lib/lazyPage';
 
 export function LoginPage(): JSX.Element {
   const navigate = useNavigate();
-  const location = useLocation() as { state?: { from?: string } };
-  const [email, setEmail] = useState('');
+  const location = useLocation() as { state?: { email?: string; resetSuccess?: boolean } };
+  const { session, me, meError } = useAuth();
+  const [email, setEmail] = useState(location.state?.email ?? '');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [loading, setLoading] = useState(false);
 
   // Download the app's pages (dashboard, charts...) while the user is still
@@ -26,25 +29,40 @@ export function LoginPage(): JSX.Element {
     try {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) {
-        setError('Incorrect email or password.');
-        return;
+        if (signInError.code === 'email_not_confirmed') return navigate('/verify-email', { state: { email } });
+        if (signInError.code !== 'invalid_credentials') {
+          return setError(signInError.status === 429 ? 'Too many attempts. Wait a minute and try again.' : 'Signing in did not work. Check your connection and try again.');
+        }
+        const { problem } = await api.post<{ problem: 'no_account' | 'invited' | 'wrong_password' }>('/auth/login-problem', { email });
+        const link = 'font-semibold underline';
+        return setError(
+          problem === 'no_account' ? <>There is no account for {email} yet. <Link to="/signup" state={{ email }} className={link}>Create an account</Link></>
+            : problem === 'invited' ? <>You were invited, but have not set a password yet. Open the invitation link you received.</>
+              : <>The password is wrong. Try again or <Link to="/forgot-password" state={{ email }} className={link}>reset your password</Link></>,
+        );
       }
-      const destination = location.state?.from ?? '/dashboard';
-      navigate(destination, { replace: true });
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      setError(describeApiError(err));
     } finally {
       setLoading(false);
     }
   }
 
+  // Someone who is signed in has nothing to do here.
+  if (session && me && !meError) return <Navigate to="/dashboard" replace />;
+
   return (
     <AuthLayout title="Sign in" subtitle="Welcome back to CloudiSpace.">
       <form className="space-y-4" onSubmit={handleSubmit}>
-        {error && <Alert>{error}</Alert>}
+        {location.state?.resetSuccess && !error && <Alert variant="success">Your password was changed. Sign in with the new one.</Alert>}
+        {error && <div role="alert"><Alert>{error}</Alert></div>}
         <div>
           <Label htmlFor="email">Email</Label>
           <Input
             id="email"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -54,13 +72,14 @@ export function LoginPage(): JSX.Element {
         <div>
           <div className="flex items-center justify-between">
             <Label htmlFor="password">Password</Label>
-            <Link to="/forgot-password" className="text-xs font-medium text-ink-500 hover:underline">
+            <Link to="/forgot-password" state={{ email }} className="text-xs font-medium text-ink-500 hover:underline">
               Forgot password?
             </Link>
           </div>
           <Input
             id="password"
             type="password"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

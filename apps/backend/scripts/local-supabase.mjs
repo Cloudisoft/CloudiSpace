@@ -66,11 +66,21 @@ async function auth(path, req, body) {
   const claims = claimsOf(req.headers.authorization?.replace('Bearer ', ''));
   const service = claims?.role === 'service_role';
   const me = accounts.get(claims?.sub);
-  const bad = (status, msg) => [status, { code: status, error_code: 'error', msg, message: msg }];
-  if (path === '/signup') return byEmail(body.email) ? bad(422, 'User already registered') : [200, sessionFor(await addAccount(body))];
+  const bad = (status, msg, error_code = 'error') => [status, { code: status, error_code, msg, message: msg }];
+  if (path === '/signup') {
+    // Like the hosted service: "confirm-..." addresses must be confirmed first, and a known address gives no error.
+    const known = byEmail(body.email);
+    if (known && !known.unconfirmed) return [200, { ...userView(known), id: randomUUID(), identities: [] }];
+    if (!body.email.startsWith('confirm-')) return [200, sessionFor(await addAccount(body))];
+    const account = known ?? await addAccount(body);
+    account.unconfirmed = true;
+    return [200, { ...userView(account), identities: [{ id: account.id }] }];
+  }
+  if (path === '/resend') return [200, {}];
   if (path === '/token') {
     const account = body.refresh_token ? accounts.get(refresh.get(body.refresh_token)) : byEmail(body.email);
-    if (!account || (!body.refresh_token && account.password !== body.password)) return bad(400, 'Invalid login credentials');
+    if (!account || (!body.refresh_token && account.password !== body.password)) return bad(400, 'Invalid login credentials', 'invalid_credentials');
+    if (account.unconfirmed) return bad(400, 'Email not confirmed', 'email_not_confirmed');
     return [200, sessionFor(account)];
   }
   if (path === '/user') {

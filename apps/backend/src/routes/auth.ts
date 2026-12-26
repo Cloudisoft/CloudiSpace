@@ -50,8 +50,21 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       throw new AppError(400, 'SIGNUP_FAILED', signUpError?.message ?? 'Could not create account.');
     }
 
+    // For an address that has an account, Supabase sends no error: it answers with a user without
+    // identities, or, if the address was never confirmed, with that same account and a new email.
+    if (signUpData.user.identities?.length === 0) {
+      throw new ConflictError('You already have an account with this email. Sign in, or reset your password.');
+    }
     const authUserId = signUpData.user.id;
+    const { data: known, error: knownError } = await supabaseAdmin
+      .from('users').select('id, organization_id, email, full_name, status, organization:organizations(id, name, slug)').eq('id', authUserId).maybeSingle();
+    if (knownError) throw knownError;
+    if (known) {
+      const { organization, ...user } = known;
+      return reply.status(200).send(ok({ organization, user, session: signUpData.session ?? null, email_confirmation_required: !signUpData.session }, { message: 'We sent the confirmation email again.' }));
+    }
 
+    let orgId: string | null = null;
     try {
       // 2. Create the organization + settings row.
       // Someone may register a company of the same name at the same moment
@@ -64,6 +77,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       let { data: org, error: orgError } = await createOrg();
       for (let retry = 0; retry < 5 && orgError?.code === '23505'; retry += 1) ({ data: org, error: orgError } = await createOrg());
       if (orgError || !org) throw orgError ?? new Error('Organization creation failed');
+      orgId = org.id;
 
       const { error: settingsError } = await supabaseAdmin
         .from('organization_settings')
@@ -118,6 +132,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       // Roll back the orphaned auth user if org/user provisioning failed,
       // so a retry with the same email doesn't hit "already registered".
       await supabaseAdmin.auth.admin.deleteUser(authUserId).catch(() => undefined);
+      if (orgId) await supabaseAdmin.from('organizations').delete().eq('id', orgId);
       throw err;
     }
   });
@@ -139,6 +154,24 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     }
 
     return ok({ session: data.session, user: data.user });
+  });
+
+  // ---------------------------------------------------------------
+  // POST /api/v1/auth/login-problem
+  // Tells the sign-in page what to offer after a failed sign-in: creating an
+  // account, or a new password. This does reveal whether an address has an
+  // account (as sign-up does), so it shares the strict limit per visitor.
+  // ---------------------------------------------------------------
+  app.post('/login-problem', AUTH_RATE_LIMIT, async (req) => {
+    const { email } = passwordResetRequestSchema.parse(req.body);
+    const supabaseAdmin = getSupabaseAdmin();
+    const { data: user, error } = await supabaseAdmin.from('users').select('id').eq('email', email).maybeSingle();
+    if (error) throw error;
+    if (user) return ok({ problem: 'wrong_password' });
+    const { data: invited, error: inviteError } = await supabaseAdmin
+      .from('user_invitations').select('id').eq('email', email).eq('status', 'pending').gt('expires_at', new Date().toISOString()).limit(1);
+    if (inviteError) throw inviteError;
+    return ok({ problem: invited.length > 0 ? 'invited' : 'no_account' });
   });
 
   // ---------------------------------------------------------------

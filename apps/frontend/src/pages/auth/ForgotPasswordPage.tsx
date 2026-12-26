@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AuthLayout } from '../../components/AuthLayout';
 import { Alert, Button, Input, Label } from '../../components/ui';
 import { api, ApiClientError } from '../../lib/apiClient';
 
 export function ForgotPasswordPage(): JSX.Element {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState((useLocation() as { state?: { email?: string } }).state?.email ?? '');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
