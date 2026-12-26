@@ -4,6 +4,7 @@
 
 ## Done and verified
 
+- [x] All 84 migrations on the owner's Supabase project: 99 tables, all with row level security, none readable without signing in
 - [x] Sign-up, sign-in, invitations, roles; separation of organizations
 - [x] CRM Today list, follow-up plans, web forms, CSV import, duplicate warning, forecast and results per source and person
 - [x] Tasks for every role; only managers and the global admin assign them
@@ -26,7 +27,6 @@
 - [ ] A live call through Vapi
 - [ ] A live call in India through Plivo and pipecat-service
 - [ ] A live answer from the AI provider
-- [ ] The migrations on the owner's Supabase project
 
 ## Next
 
